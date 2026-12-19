@@ -1,8 +1,8 @@
 {
-    "versionCode":  15,
-    "versionName":  "4.7-DexOS-Pro",
+    "versionCode":  16,
+    "versionName":  "4.8-DexOS-Launcher",
     "apkUrl":  "https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest/download/Pokemon_FireRed_S24Ultra_AllInOne.apk",
-    "releaseNotes":  "- FIXED EMPTY POKEDEX IMAGES: Flattened all 151 official HD Pokemon artworks (dex_001..151.jpg) \u0026 151 GBA FireRed sprites (fr_001..151.png) directly in assets/ (eliminating Windows backslash APK path bug) + guaranteed main-thread Bitmap binding in CircularAvatarView\n- FIXED OVERLAPPING PAGES: Every tab, sub-tab \u0026 filter chip now clears the previous view cleanly via setTabContent() before drawing + opaque DEX-OS card fills for crisp AMOLED rendering",
+    "releaseNotes":  "- NEW BUILT-IN FIRERED HOME LAUNCHER (Optional, reversible back to One UI Home anytime!):\n- GLOWING POKE BALL SWIPE-UP TRANSITION: Progressive crimson-amber-gold energy bloom + equator glow + rising fire embers synced 1:1 to your swipe-up gesture\n- VERTICAL APP LIST + ROTATING POKE BALL WHEEL: All installed S24 apps (auto-themed w/ 24 custom FireRed icons!) paired w/ a spinning 3D FireRed Poke Ball dial \u0026 A-Z scrubber\n- OPTION C DYNAMIC EVOLUTION RUNNER: Runs clockwise/counterclockwise on top of the Poke Ball (Charmander idle/slow -\u003e Charmeleon medium -\u003e Charizard fast fling!)",
     "mandatory":  false,
-    "sha256":  "e64165bee5b33750daf1360a078e7a2e890fc5cffef348b36376dfe4162b955e"
+    "sha256":  "7b50247da2c1afa4946ba0d97dde56377314560c2296e556226482e76602913a"
 }

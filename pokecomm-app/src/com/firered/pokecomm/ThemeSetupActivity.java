@@ -134,7 +134,7 @@ public class ThemeSetupActivity extends Activity {
         hTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         hTitle.setTextColor(0xFFFFFFFF);
         TextView hSub = new TextView(this);
-        hSub.setText("ALL-IN-ONE THEME INSTALLER v4.7 • DEX-OS PRO");
+        hSub.setText("ALL-IN-ONE THEME INSTALLER v4.8 • DEX-OS LAUNCHER");
         hSub.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         hSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
         hSub.setTextColor(0xFFFFD866);
@@ -298,6 +298,9 @@ public class ThemeSetupActivity extends Activity {
                 }
             }
         ));
+
+        // Step 5b Card: NEW Built-in FireRed Home Launcher (Glowing Poké Ball + Dynamic Evolution Runner!)
+        body.addView(makeFireRedLauncherCard(d));
 
         // Step 6 Card: DEX-OS Over-The-Air Auto-Updater
         body.addView(makeAutoUpdateCard(d));
@@ -1051,6 +1054,101 @@ public class ThemeSetupActivity extends Activity {
                 });
             }
         });
+    }
+
+    private View makeFireRedLauncherCard(final float d) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+        card.setBackground(new GbaFrameDrawable(GbaFrameDrawable.TYPE_MENU_CARD, GbaPrefs.FRAME_FIRERED, d));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(10);
+        card.setLayoutParams(lp);
+
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView tvT = new TextView(this);
+        tvT.setText("★ NEW: FIRERED HOME LAUNCHER");
+        tvT.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        tvT.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.8f);
+        tvT.setTextColor(0xFF9E1B20);
+        top.addView(tvT, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView badge = makeStatusBadge("OPTIONAL");
+        badge.setTextColor(0xFF1F7A3A);
+        top.addView(badge);
+        card.addView(top);
+
+        TextView tvD = new TextView(this);
+        tvD.setText("Replaces One UI's fade-out with a glowing Poké Ball swipe-up transition, vertical App List (with all 24 custom FireRed icons), and a right-side rotating Poké Ball wheel with running Charmander → Charmeleon → Charizard! Reversible back to One UI Home anytime.");
+        tvD.setTypeface(Typeface.MONOSPACE);
+        tvD.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.6f);
+        tvD.setTextColor(0xFF4C5568);
+        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dLp.topMargin = dp(4);
+        dLp.bottomMargin = dp(8);
+        card.addView(tvD, dLp);
+
+        LinearLayout row1 = new LinearLayout(this);
+        row1.setOrientation(LinearLayout.HORIZONTAL);
+        TextView btnPreview = makeButton("PREVIEW LAUNCHER", d);
+        btnPreview.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                GbaSoundEngine.playMenuSelect(ThemeSetupActivity.this);
+                startActivity(new Intent(ThemeSetupActivity.this, FireRedHomeActivity.class));
+            }
+        });
+        LinearLayout.LayoutParams r1p1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        r1p1.rightMargin = dp(6);
+        row1.addView(btnPreview, r1p1);
+
+        TextView btnSetHome = makeButton("SET DEFAULT HOME", d);
+        btnSetHome.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                GbaSoundEngine.playMenuSelect(ThemeSetupActivity.this);
+                openDefaultHomeChooser();
+            }
+        });
+        row1.addView(btnSetHome, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        card.addView(row1);
+
+        final String[] modeLabels = new String[] {
+            "RUNNER: DYNAMIC EVO (Mander → Meleon → Zard)",
+            "RUNNER: CHARMANDER ONLY",
+            "RUNNER: CHARIZARD ONLY"
+        };
+        final TextView btnMode = makeButton(modeLabels[GbaPrefs.getLauncherRunnerMode(this) % 3], d);
+        btnMode.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                GbaSoundEngine.playCursorMove(ThemeSetupActivity.this);
+                int next = (GbaPrefs.getLauncherRunnerMode(ThemeSetupActivity.this) + 1) % 3;
+                GbaPrefs.setLauncherRunnerMode(ThemeSetupActivity.this, next);
+                btnMode.setText(modeLabels[next]);
+                Toast.makeText(ThemeSetupActivity.this, modeLabels[next], Toast.LENGTH_SHORT).show();
+            }
+        });
+        LinearLayout.LayoutParams mLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mLp.topMargin = dp(6);
+        card.addView(btnMode, mLp);
+        return card;
+    }
+
+    private void openDefaultHomeChooser() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                RoleManager rm = getSystemService(RoleManager.class);
+                if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME)) {
+                    startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_HOME), 501);
+                    return;
+                }
+            }
+            startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
+        } catch (Throwable e) {
+            try { startActivity(new Intent(Settings.ACTION_HOME_SETTINGS)); }
+            catch (Throwable e2) {
+                Toast.makeText(this, "Open Settings → Apps → Default apps → Home app → FireRed Home", Toast.LENGTH_LONG).show();
+            }
+        }
     }
 
     @Override

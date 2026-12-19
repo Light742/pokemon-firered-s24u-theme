@@ -247,4 +247,17 @@ public final class GbaPrefs {
         }
         return tok;
     }
+
+    // FireRed Home Launcher Runner Mode (Option C: Dynamic Evolution default!)
+    public static final int RUNNER_DYNAMIC = 0;     // Charmander -> Charmeleon -> Charizard
+    public static final int RUNNER_CHARMANDER = 1;
+    public static final int RUNNER_CHARIZARD = 2;
+
+    public static int getLauncherRunnerMode(Context c) {
+        return sp(c).getInt("launcher_runner_mode", RUNNER_DYNAMIC);
+    }
+
+    public static void setLauncherRunnerMode(Context c, int mode) {
+        sp(c).edit().putInt("launcher_runner_mode", mode).apply();
+    }
 }

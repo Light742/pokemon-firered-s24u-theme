@@ -1,0 +1,618 @@
+package com.firered.pokecomm;
+
+import android.animation.ValueAnimator;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.MediaStore;
+import android.provider.Settings;
+import android.text.Editable;
+import android.text.TextUtils;
+import android.text.TextWatcher;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.VelocityTracker;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.AbsListView;
+import android.widget.AdapterView;
+import android.widget.BaseAdapter;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.TextView;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Built-in FireRed Home Launcher for Samsung Galaxy S24 Ultra (1440 x 3120, 120Hz):
+ *   1. Replaces One UI Home's default swipe-up fade-out with a real-time glowing Poké Ball
+ *      energy transition (PokeBallGlowView) synced 1:1 to your finger position.
+ *   2. Vertical App List Drawer (left 64%) with all 24 custom Gen 1 FireRed icons + live search.
+ *   3. Right-side rotating glossy FireRed Poké Ball wheel + Dynamic Evolution runner
+ *      (Charmander -> Charmeleon -> Charizard) running clockwise/counterclockwise with scroll!
+ */
+public class FireRedHomeActivity extends Activity {
+
+    private PokeBallGlowView glowView;
+    private View homeChrome;
+    private View drawerLayer;
+    private TextView clockTv;
+    private TextView dateTv;
+    private EditText searchBox;
+    private ListView appListView;
+    private AppListAdapter appAdapter;
+    private PokeScrollWheelView scrollWheel;
+
+    private final List<AppCatalogRepository.AppEntry> allApps = new ArrayList<>();
+    private final List<AppCatalogRepository.AppEntry> filteredApps = new ArrayList<>();
+
+    private float drawerProgress = 0f; // 0 = Home, 1 = Drawer open
+    private boolean isDrawerOpen = false;
+    private boolean isDraggingSwipe = false;
+    private float downY = 0f;
+    private float downX = 0f;
+    private float touchSlop = 24f;
+    private VelocityTracker velocityTracker;
+    private ValueAnimator snapAnim;
+
+    // Exact scroll-delta tracking for smooth clockwise/counterclockwise wheel rotation
+    private int lastFirstVisible = -1;
+    private int lastFirstChildTop = 0;
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private float idlePhase = 0f;
+    private final Runnable idlePulseLoop = new Runnable() {
+        @Override
+        public void run() {
+            if (!isDrawerOpen && drawerProgress < 0.05f && glowView != null) {
+                idlePhase += 0.09f;
+                glowView.setIdlePhase(idlePhase);
+            }
+            handler.postDelayed(this, 50L);
+        }
+    };
+
+    private final BroadcastReceiver timeReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) { updateClock(); }
+    };
+
+    private final BroadcastReceiver pkgReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) { reloadApps(true); }
+    };
+
+    private int dp(float v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        touchSlop = ViewConfiguration.get(this).getScaledTouchSlop();
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        getWindow().getDecorView().setSystemUiVisibility(
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        );
+
+        buildUi();
+        updateClock();
+        reloadApps(false);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        // Pressing Home while Drawer is open smoothly returns to Home Screen
+        if (isDrawerOpen) {
+            if (searchBox != null) searchBox.setText("");
+            animateDrawerTo(0f);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        updateClock();
+        registerReceiver(timeReceiver, new IntentFilter(Intent.ACTION_TIME_TICK));
+        IntentFilter pf = new IntentFilter();
+        pf.addAction(Intent.ACTION_PACKAGE_ADDED);
+        pf.addAction(Intent.ACTION_PACKAGE_REMOVED);
+        pf.addDataScheme("package");
+        registerReceiver(pkgReceiver, pf);
+        handler.post(idlePulseLoop);
+        if (scrollWheel != null) scrollWheel.startLoop();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        handler.removeCallbacks(idlePulseLoop);
+        if (scrollWheel != null) scrollWheel.stopLoop();
+        try { unregisterReceiver(timeReceiver); } catch (Throwable ignored) {}
+        try { unregisterReceiver(pkgReceiver); } catch (Throwable ignored) {}
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (isDrawerOpen) {
+            if (searchBox != null && searchBox.getText().length() > 0) {
+                searchBox.setText("");
+            } else {
+                animateDrawerTo(0f);
+            }
+        }
+        // On a Home launcher, Back at the home screen does nothing
+    }
+
+    private void buildUi() {
+        final float d = getResources().getDisplayMetrics().density;
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xFF0A080C);
+
+        // 1. Full-Bleed FireRed AMOLED Poké Ball Wallpaper
+        ImageView wall = new ImageView(this);
+        wall.setImageResource(R.drawable.wall_homescreen_amoled);
+        wall.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        root.addView(wall, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // 2. Real-Time Progressive Poké Ball Glow Transition Overlay
+        glowView = new PokeBallGlowView(this);
+        root.addView(glowView, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // 3. Home Screen Chrome (Minimal FireRed Clock + Date + Swipe Hint + 4-Icon Dock)
+        final LinearLayout homeCol = new LinearLayout(this);
+        homeCol.setOrientation(LinearLayout.VERTICAL);
+        homeCol.setGravity(Gravity.CENTER_HORIZONTAL);
+        homeCol.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                v.setPadding(
+                    insets.getSystemWindowInsetLeft(),
+                    insets.getSystemWindowInsetTop() + dp(28),
+                    insets.getSystemWindowInsetRight(),
+                    insets.getSystemWindowInsetBottom() + dp(18)
+                );
+                return insets;
+            }
+        });
+
+        clockTv = new TextView(this);
+        clockTv.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        clockTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 62f);
+        clockTv.setTextColor(0xFFFFF6E5);
+        clockTv.setShadowLayer(12f, 0f, 3f, 0xCC9E1B20);
+        homeCol.addView(clockTv);
+
+        dateTv = new TextView(this);
+        dateTv.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        dateTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        dateTv.setLetterSpacing(0.14f);
+        dateTv.setTextColor(0xFFFFB703);
+        homeCol.addView(dateTv);
+
+        // Open space showcasing the glowing embossed Poké Ball wallpaper!
+        homeCol.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
+
+        // Subtle Swipe-Up Hint
+        TextView hintTv = new TextView(this);
+        hintTv.setText("▲  SWIPE UP TO IGNITE POKÉ BALL  ▲");
+        hintTv.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        hintTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+        hintTv.setLetterSpacing(0.10f);
+        hintTv.setTextColor(0xCCFFD878);
+        hintTv.setPadding(0, 0, 0, dp(16));
+        hintTv.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { animateDrawerTo(1f); }
+        });
+        homeCol.addView(hintTv);
+
+        // Clean 4-Icon FireRed Dock (Phone, Pokédex Messenger, Camera, Contacts)
+        LinearLayout dock = new LinearLayout(this);
+        dock.setOrientation(LinearLayout.HORIZONTAL);
+        dock.setGravity(Gravity.CENTER);
+        dock.setPadding(dp(18), dp(12), dp(18), dp(12));
+        dock.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_DEX_CARD, d));
+        LinearLayout.LayoutParams dockLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dockLp.setMargins(dp(20), 0, dp(20), dp(6));
+
+        addDockIcon(dock, R.drawable.ic_fr_phone, "Phone", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try { startActivity(new Intent(Intent.ACTION_DIAL)); } catch (Throwable ignored) {}
+            }
+        });
+        addDockIcon(dock, R.drawable.ic_fr_messages, "DEX Chat", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(FireRedHomeActivity.this, MainActivity.class));
+            }
+        });
+        addDockIcon(dock, R.drawable.ic_fr_camera, "Camera", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try { startActivity(new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)); } catch (Throwable ignored) {}
+            }
+        });
+        addDockIcon(dock, R.drawable.ic_fr_contacts, "Contacts", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(FireRedHomeActivity.this, ContactsLauncherActivity.class));
+            }
+        });
+        homeCol.addView(dock, dockLp);
+
+        homeChrome = homeCol;
+        root.addView(homeCol, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // 4. Vertical App List Drawer + Right-Side Rotating Poké Ball & Dynamic Evolution Runner
+        final LinearLayout drawer = new LinearLayout(this);
+        drawer.setOrientation(LinearLayout.VERTICAL);
+        drawer.setBackgroundColor(0xEE0B111B);
+        drawer.setVisibility(View.INVISIBLE);
+        drawer.setAlpha(0f);
+        drawer.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                v.setPadding(
+                    insets.getSystemWindowInsetLeft(),
+                    insets.getSystemWindowInsetTop() + dp(10),
+                    insets.getSystemWindowInsetRight(),
+                    insets.getSystemWindowInsetBottom()
+                );
+                return insets;
+            }
+        });
+
+        // Top Search & Close Header
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+        topBar.setPadding(dp(12), dp(6), dp(12), dp(8));
+
+        searchBox = new EditText(this);
+        searchBox.setHint("🔍  Search installed apps...");
+        searchBox.setHintTextColor(0xFF7B94AD);
+        searchBox.setTextColor(0xFFFFFFFF);
+        searchBox.setSingleLine(true);
+        searchBox.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        searchBox.setPadding(dp(14), dp(10), dp(14), dp(10));
+        searchBox.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_SEARCH_BAR, d));
+        searchBox.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                applyFilter(s == null ? "" : s.toString());
+            }
+            @Override public void afterTextChanged(Editable s) {}
+        });
+        LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        sLp.rightMargin = dp(8);
+        topBar.addView(searchBox, sLp);
+
+        TextView closeBtn = new TextView(this);
+        closeBtn.setText("▼");
+        closeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        closeBtn.setTextColor(0xFFFFD036);
+        closeBtn.setGravity(Gravity.CENTER);
+        closeBtn.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_AVATAR_RING, d, 0xCCFFD036));
+        closeBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                GbaSoundEngine.playCursorMove(FireRedHomeActivity.this);
+                animateDrawerTo(0f);
+            }
+        });
+        topBar.addView(closeBtn, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        drawer.addView(topBar);
+
+        // Split Body: Left 64% Vertical App List | Right 36% Rotating Poké Ball + Running Evolution
+        LinearLayout splitBody = new LinearLayout(this);
+        splitBody.setOrientation(LinearLayout.HORIZONTAL);
+
+        appListView = new ListView(this);
+        appListView.setDivider(null);
+        appListView.setDividerHeight(dp(6));
+        appListView.setPadding(dp(12), dp(4), dp(4), dp(18));
+        appListView.setClipToPadding(false);
+        appListView.setVerticalScrollBarEnabled(false);
+        appListView.setBackgroundColor(Color.TRANSPARENT);
+
+        appAdapter = new AppListAdapter();
+        appListView.setAdapter(appAdapter);
+
+        appListView.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override
+            public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+                GbaSoundEngine.playMenuSelect(FireRedHomeActivity.this);
+                AppCatalogRepository.launchApp(FireRedHomeActivity.this, filteredApps.get(position));
+            }
+        });
+        appListView.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
+            @Override
+            public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {
+                showAppOptions(filteredApps.get(position));
+                return true;
+            }
+        });
+
+        appListView.setOnScrollListener(new AbsListView.OnScrollListener() {
+            @Override
+            public void onScrollStateChanged(AbsListView view, int scrollState) {}
+
+            @Override
+            public void onScroll(AbsListView view, int firstVisibleItem, int visibleItemCount, int totalItemCount) {
+                if (scrollWheel == null || totalItemCount <= 0) return;
+                View topChild = view.getChildAt(0);
+                int topY = (topChild == null) ? 0 : topChild.getTop();
+                float dy = 0f;
+
+                if (lastFirstVisible >= 0) {
+                    if (firstVisibleItem == lastFirstVisible) {
+                        dy = lastFirstChildTop - topY;
+                    } else {
+                        int approxRowH = (topChild != null && topChild.getHeight() > 0) ? topChild.getHeight() + dp(6) : dp(62);
+                        dy = (firstVisibleItem - lastFirstVisible) * approxRowH + (lastFirstChildTop - topY);
+                    }
+                }
+                lastFirstVisible = firstVisibleItem;
+                lastFirstChildTop = topY;
+
+                int maxFirst = Math.max(1, totalItemCount - Math.max(1, visibleItemCount));
+                float frac = Math.max(0f, Math.min(1f, firstVisibleItem / (float) maxFirst));
+                String letter = (firstVisibleItem >= 0 && firstVisibleItem < filteredApps.size())
+                    ? filteredApps.get(firstVisibleItem).firstLetter() : "A";
+                scrollWheel.onListScrolled(dy, frac, letter);
+            }
+        });
+        splitBody.addView(appListView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.64f));
+
+        // Right-side Spinning FireRed Poké Ball + Dynamic Evolution Runner
+        scrollWheel = new PokeScrollWheelView(this);
+        scrollWheel.setOnScrubListener(new PokeScrollWheelView.OnScrubListener() {
+            @Override
+            public void onScrubFraction(float fraction01) {
+                if (filteredApps.isEmpty()) return;
+                int target = Math.max(0, Math.min(filteredApps.size() - 1,
+                    Math.round(fraction01 * (filteredApps.size() - 1))));
+                appListView.setSelection(target);
+            }
+        });
+        splitBody.addView(scrollWheel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.36f));
+
+        drawer.addView(splitBody, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        drawerLayer = drawer;
+        root.addView(drawer, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        setContentView(root);
+    }
+
+    private void addDockIcon(LinearLayout dock, int iconRes, String label, View.OnClickListener click) {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        col.setOnClickListener(click);
+
+        ImageView iv = new ImageView(this);
+        iv.setImageResource(iconRes);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        col.addView(iv, new LinearLayout.LayoutParams(dp(50), dp(50)));
+
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
+        tv.setTextColor(0xFFEBF4FC);
+        tv.setPadding(0, dp(4), 0, 0);
+        col.addView(tv);
+
+        dock.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        // Only intercept vertical swipe-up gesture when on the Home Screen
+        if (!isDrawerOpen) {
+            int act = ev.getActionMasked();
+            if (act == MotionEvent.ACTION_DOWN) {
+                downX = ev.getRawX();
+                downY = ev.getRawY();
+                isDraggingSwipe = false;
+                if (velocityTracker != null) velocityTracker.recycle();
+                velocityTracker = VelocityTracker.obtain();
+                velocityTracker.addMovement(ev);
+            } else if (act == MotionEvent.ACTION_MOVE) {
+                if (velocityTracker != null) velocityTracker.addMovement(ev);
+                float dx = ev.getRawX() - downX;
+                float dy = downY - ev.getRawY(); // positive when swiping UP
+                if (!isDraggingSwipe && dy > touchSlop && dy > Math.abs(dx) * 1.1f) {
+                    isDraggingSwipe = true;
+                    if (snapAnim != null) snapAnim.cancel();
+                }
+                if (isDraggingSwipe) {
+                    float dragRange = Math.max(dp(260), getResources().getDisplayMetrics().heightPixels * 0.42f);
+                    float p = Math.max(0f, Math.min(1f, dy / dragRange));
+                    applyDrawerProgress(p);
+                    return true;
+                }
+            } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
+                if (isDraggingSwipe) {
+                    float yVel = 0f;
+                    if (velocityTracker != null) {
+                        velocityTracker.computeCurrentVelocity(1000);
+                        yVel = -velocityTracker.getYVelocity(); // positive upward
+                        velocityTracker.recycle();
+                        velocityTracker = null;
+                    }
+                    isDraggingSwipe = false;
+                    boolean shouldOpen = (drawerProgress >= 0.30f) || (yVel > 900f);
+                    animateDrawerTo(shouldOpen ? 1f : 0f);
+                    return true;
+                }
+                if (velocityTracker != null) {
+                    velocityTracker.recycle();
+                    velocityTracker = null;
+                }
+            }
+        }
+        return super.dispatchTouchEvent(ev);
+    }
+
+    private void applyDrawerProgress(float p) {
+        drawerProgress = Math.max(0f, Math.min(1f, p));
+        if (glowView != null) glowView.setGlowProgress(drawerProgress);
+
+        if (homeChrome != null) {
+            homeChrome.setAlpha(Math.max(0f, 1f - drawerProgress * 1.45f));
+            homeChrome.setTranslationY(-drawerProgress * dp(56));
+        }
+
+        if (drawerLayer != null) {
+            float reveal = Math.max(0f, (drawerProgress - 0.32f) / 0.68f);
+            drawerLayer.setVisibility(drawerProgress > 0.30f ? View.VISIBLE : View.INVISIBLE);
+            drawerLayer.setAlpha(reveal);
+            drawerLayer.setTranslationY((1f - reveal) * dp(64));
+        }
+    }
+
+    private void animateDrawerTo(final float target) {
+        if (snapAnim != null) snapAnim.cancel();
+        final float start = drawerProgress;
+        snapAnim = ValueAnimator.ofFloat(start, target);
+        snapAnim.setDuration(Math.max(160L, Math.round(Math.abs(target - start) * 340f)));
+        snapAnim.setInterpolator(new DecelerateInterpolator(2.0f));
+        snapAnim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(ValueAnimator animation) {
+                float val = (Float) animation.getAnimatedValue();
+                applyDrawerProgress(val);
+            }
+        });
+        snapAnim.start();
+        isDrawerOpen = (target >= 0.5f);
+        if (isDrawerOpen && scrollWheel != null) {
+            scrollWheel.startLoop();
+        }
+    }
+
+    private void updateClock() {
+        Date now = new Date();
+        if (clockTv != null) {
+            clockTv.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(now));
+        }
+        if (dateTv != null) {
+            dateTv.setText(new SimpleDateFormat("EEE  •  MMM d  •  KANTO", Locale.US).format(now).toUpperCase(Locale.US));
+        }
+    }
+
+    private void reloadApps(boolean force) {
+        allApps.clear();
+        allApps.addAll(AppCatalogRepository.loadAllApps(this, force));
+        applyFilter(searchBox == null ? "" : searchBox.getText().toString());
+    }
+
+    private void applyFilter(String query) {
+        filteredApps.clear();
+        String q = query.trim().toLowerCase(Locale.US);
+        for (AppCatalogRepository.AppEntry e : allApps) {
+            if (TextUtils.isEmpty(q) || e.label.toLowerCase(Locale.US).contains(q)) {
+                filteredApps.add(e);
+            }
+        }
+        lastFirstVisible = -1;
+        if (appAdapter != null) appAdapter.notifyDataSetChanged();
+    }
+
+    private void showAppOptions(final AppCatalogRepository.AppEntry entry) {
+        new AlertDialog.Builder(this)
+            .setTitle(entry.label)
+            .setItems(new String[] { "Open App", "App Info & Settings" }, new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface dialog, int which) {
+                    if (which == 0) {
+                        AppCatalogRepository.launchApp(FireRedHomeActivity.this, entry);
+                    } else {
+                        try {
+                            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:" + entry.packageName)));
+                        } catch (Throwable ignored) {}
+                    }
+                }
+            })
+            .show();
+    }
+
+    private final class AppListAdapter extends BaseAdapter {
+        @Override public int getCount() { return filteredApps.size(); }
+        @Override public Object getItem(int position) { return filteredApps.get(position); }
+        @Override public long getItemId(int position) { return position; }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            float d = getResources().getDisplayMetrics().density;
+            AppCatalogRepository.AppEntry entry = filteredApps.get(position);
+
+            LinearLayout row = new LinearLayout(FireRedHomeActivity.this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(10), dp(8), dp(10), dp(8));
+            row.setBackground(new DexUiDrawable(
+                entry.isCustomThemed ? DexUiDrawable.TYPE_HOLO_CARD : DexUiDrawable.TYPE_DEX_CARD, d));
+
+            ImageView iv = new ImageView(FireRedHomeActivity.this);
+            Bitmap bmp = AppCatalogRepository.loadAppIconBitmap(FireRedHomeActivity.this, entry, dp(42));
+            if (bmp != null) iv.setImageBitmap(bmp);
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams(dp(42), dp(42));
+            iLp.rightMargin = dp(10);
+            row.addView(iv, iLp);
+
+            LinearLayout txtCol = new LinearLayout(FireRedHomeActivity.this);
+            txtCol.setOrientation(LinearLayout.VERTICAL);
+
+            TextView lbl = new TextView(FireRedHomeActivity.this);
+            lbl.setText(entry.label);
+            lbl.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+            lbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+            lbl.setTextColor(0xFFFFFFFF);
+            lbl.setSingleLine(true);
+            lbl.setEllipsize(TextUtils.TruncateAt.END);
+            txtCol.addView(lbl);
+
+            if (entry.isCustomThemed) {
+                TextView tag = new TextView(FireRedHomeActivity.this);
+                tag.setText("FIRERED ICON");
+                tag.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+                tag.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.2f);
+                tag.setTextColor(0xFFFFD036);
+                txtCol.addView(tag);
+            }
+
+            row.addView(txtCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            return row;
+        }
+    }
+}
