@@ -1,8 +1,8 @@
 {
-    "versionCode":  12,
-    "versionName":  "4.4-DexOS-Pro",
+    "versionCode":  13,
+    "versionName":  "4.5-DexOS-Pro",
     "apkUrl":  "https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest/download/Pokemon_FireRed_S24Ultra_AllInOne.apk",
-    "releaseNotes":  "- FIXED conversation updating on phone: manifest SmsStatusReceiver + durable sent-SMS persistence + Telephony.Sms thread sync + live ContentObserver + auto mark-as-read\n- REAL CONTACT PHOTOS FIRST: Uses each contact\u0027s default phone image when available, falling back to Pokemon Trainers only when no photo exists\n- EDITABLE QUICK CONTACTS (REAL PEOPLE ONLY): Auto-filters out banks, digital banks, e-wallets, telecoms \u0026 shortcodes, with \u0027+ / Edit\u0027 customization in Inbox \u0026 Chat",
+    "releaseNotes":  "- NEW CHARIZARD ARCHIVE TAB (Replaces Scanner): All 8 Charizard evolution/Mega/Gigantamax/Tera forms w/ epic HD artwork, 18 iconic Pokemon TCG Cards (1996-2024 w/ year made \u0026 descriptions), and complete Gen I-IX Game Design History!\n- NEW EXCLUSIVE FIRERED POKEDEX TAB (Replaces Radar): Complete Kanto #001-#151 Pokemon FireRed database w/ authentic FireRed descriptions, FR EXCLUSIVE filter, live base stat bars, catch locations \u0026 1-tap Share to DEX Chat!",
     "mandatory":  false,
-    "sha256":  "b5751164ee28bd088bceff0f720947ccb021fe671fb779b35c9119234ebfb747"
+    "sha256":  "60b04ac921f45968ed8cef10bf6026e76bfbdac1d96340e2a8212f47a1c42c46"
 }

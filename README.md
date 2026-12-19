@@ -2,9 +2,9 @@
 
 All-in-one Pokémon FireRed & Gen 1 Kanto customization suite built specifically for the **Samsung Galaxy S24 Ultra** (QHD+ `1440 × 3120`, One UI 6.1 / One UI 7, Android 15).
 
-## Download Latest All-in-One APK (`v4.4-DexOS-Pro` • Build #12)
+## Download Latest All-in-One APK (`v4.5-DexOS-Pro` • Build #13)
 
-- **Latest Release Page:** [v4.4-DexOS-Pro (Build #12)](https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest)
+- **Latest Release Page:** [v4.5-DexOS-Pro (Build #13)](https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest)
 - **Direct Latest APK:** [Download `Pokemon_FireRed_S24Ultra_AllInOne.apk`](https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest/download/Pokemon_FireRed_S24Ultra_AllInOne.apk)
 - **Live OTA Update Feed:** [`update.json`](https://raw.githubusercontent.com/Light742/pokemon-firered-s24u-theme/main/update.json)
 
@@ -23,9 +23,9 @@ All-in-one Pokémon FireRed & Gen 1 Kanto customization suite built specifically
    - **Real S24 Ultra Conversation Sync & Live Delivery Statuses:** Manifest-registered `SmsStatusReceiver` + durable sent-SMS store + `Telephony.Sms` `THREAD_ID` sync + live `ContentObserver` updates + automatic mark-as-read on open, with live bubble statuses (`⏳ SENDING...` → `✓ SENT` → `✓✓ DELIVERED` / `✕ FAILED • TAP TO RETRY`).
    - **Real Contact Photos First + Editable Real-Person Quick Contacts:** Displays each contact's real default phone photo (falling back to Pokémon Trainer portraits only when no photo exists), and auto-populates the top Quick Contacts bar strictly with real saved people (filtering out banks, digital banks, e-wallets, telecoms & shortcodes) with in-app **`✎ EDIT`** customization!
    - **01 `DEX INBOX` & 02 `DEX CHAT`:** Real contact avatars, live search, Holo-Cyan bubbles, and interactive `⚡ DEX` Holographic Stat Cards.
-   - **03 `SCANNER` (OTP Vault & Spam Shield):** Live inbox scanner with **1-tap OTP copy** (GCash, banks, logins) + **Team Rocket Spam Shield** flagging phishing links & scam SMS.
-   - **04 `PARTY` (6-Slot VIP Speed-Dial):** Pin 6 real S24 favorite contacts paired with Gen 1 partner icons for instant 1-tap Call, Chat, or Edit.
-   - **05 `RADAR` (Live GPS Share & Quick Dispatch):** Lock real S24 GPS coordinates and SMS a clickable Google Maps link directly to any contact, plus 4 instant Quick Dispatch templates.
+   - **03 `🔥 CHARIZARD` (Charizard Archive):** All 8 evolution & ultimate forms (`Charmander` → `Charmeleon` → `Charizard` → `Shiny` → `Mega X` → `Mega Y` → `Gigantamax` → `Terastallized`) with bespoke HD artwork, searchable 18-card **Pokémon TCG Archive (1996–2024)** with exact years & collector descriptions, and complete **Gen I–IX Game Design History**!
+   - **04 `⚡ PARTY` (6-Slot VIP Speed-Dial):** Pin 6 real S24 favorite contacts paired with Gen 1 partner icons for instant 1-tap Call, Chat, or Edit.
+   - **05 `📕 POKÉDEX` (Exclusive Pokémon FireRed Pokédex):** Complete Kanto `#001–#151` Pokémon FireRed database with authentic FireRed descriptions, **`🔥 FR EXCLUSIVE`** filter, habitats, live 6-stat bars, catch locations, and 1-tap **Share to DEX Chat**!
    - **06 `TRAINER ID` & `DEX CONTACTS`:** Editable Trainer Name, real SMS stats (Received / Sent / Chats / Carrier), **Dual-SIM Outgoing SIM Picker**, **Auto SMS Signature**, Default SMS App, and OTA Update checker.
 6. **Built-In Over-The-Air Auto-Updater:** Checks `update.json` automatically, verifies SHA-256 integrity, and updates seamlessly in place.
 

@@ -62,9 +62,9 @@ public class MainActivity extends Activity {
 
     public static final String EXTRA_START_TAB = "start_tab";
     public static final int TAB_INBOX = 0;
-    public static final int TAB_SCANNER = 1;
+    public static final int TAB_CHARIZARD = 1;
     public static final int TAB_PARTY = 2;
-    public static final int TAB_MAP = 3;
+    public static final int TAB_POKEDEX = 3;
     public static final int TAB_TRAINER = 4;
     public static final int TAB_CONTACTS = 5;
 
@@ -77,11 +77,8 @@ public class MainActivity extends Activity {
 
     private int activeTab = TAB_INBOX;
     private String searchQuery = "";
-    private boolean scannerShowSpam = false;
     private int pendingVipSlot = -1;
     private String pendingDispatchDraft = null;
-    private String lastGpsSummary = null;
-    private String lastGpsShareMsg = null;
 
     private TextView headerTitle;
     private TextView headerSub;
@@ -100,7 +97,7 @@ public class MainActivity extends Activity {
     private final Runnable debouncedInboxRefresh = new Runnable() {
         @Override
         public void run() {
-            if (!isFinishing() && (activeTab == TAB_INBOX || activeTab == TAB_SCANNER || activeTab == TAB_TRAINER)) {
+            if (!isFinishing() && (activeTab == TAB_INBOX || activeTab == TAB_TRAINER)) {
                 renderActiveTab();
             }
         }
@@ -118,7 +115,7 @@ public class MainActivity extends Activity {
         @Override
         public void onReceive(Context context, Intent intent) {
             uiHandler.removeCallbacks(debouncedInboxRefresh);
-            if (activeTab == TAB_INBOX || activeTab == TAB_SCANNER || activeTab == TAB_TRAINER) {
+            if (activeTab == TAB_INBOX || activeTab == TAB_TRAINER) {
                 renderActiveTab();
             }
         }
@@ -272,7 +269,7 @@ public class MainActivity extends Activity {
         navBar.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_BOTTOM_NAV, d));
         navBar.setPadding(dp(4), dp(6), dp(4), dp(8));
 
-        String[] navTexts = { "💬\nDEX CHAT", "◎\nSCANNER", "⚡\nPARTY", "📍\nRADAR", "🪪\nTRAINER ID" };
+        String[] navTexts = { "💬\nDEX CHAT", "🔥\nCHARIZARD", "⚡\nPARTY", "📕\nPOKÉDEX", "🪪\nTRAINER ID" };
         for (int i = 0; i < 5; i++) {
             final int idx = i;
             LinearLayout tab = new LinearLayout(this);
@@ -337,9 +334,9 @@ public class MainActivity extends Activity {
         updateNavHighlights();
         contentHost.removeAllViews();
         if (activeTab == TAB_INBOX) renderInboxTab();
-        else if (activeTab == TAB_SCANNER) renderScannerTab();
+        else if (activeTab == TAB_CHARIZARD) renderCharizardTab();
         else if (activeTab == TAB_PARTY) renderPartyTab();
-        else if (activeTab == TAB_MAP) renderMapTab();
+        else if (activeTab == TAB_POKEDEX) renderPokedexTab();
         else if (activeTab == TAB_CONTACTS) renderContactsTab();
         else renderTrainerIdTab();
     }
@@ -598,174 +595,20 @@ public class MainActivity extends Activity {
         }
     }
 
-    // ==================== 02 | DEX SCANNER: REAL OTP VAULT + TEAM ROCKET SPAM SHIELD ====================
-    private void renderScannerTab() {
-        final float d = getResources().getDisplayMetrics().density;
-        SmsScannerEngine.ScanReport rep = SmsScannerEngine.scanInbox(this);
-
-        headerTitle.setText("DEX SMS SCANNER");
-        headerSub.setText("// OTP VAULT (" + rep.otps.size() + ") • SPAM SHIELD (" + rep.threats.size() + " FLAGGED)");
-
-        ScrollView sc = new ScrollView(this);
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(12), dp(10), dp(12), dp(18));
-
-        // Compact Holographic Alakazam Scanner Telemetry Card
-        LinearLayout hud = new LinearLayout(this);
-        hud.setOrientation(LinearLayout.HORIZONTAL);
-        hud.setGravity(Gravity.CENTER_VERTICAL);
-        hud.setPadding(dp(12), dp(10), dp(12), dp(10));
-        hud.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_HOLO_CARD, d));
-
-        DexScannerView miniRadar = new DexScannerView(this);
-        miniRadar.setTarget(scannerShowSpam ? R.drawable.ic_fr_youtube : R.drawable.ic_fr_chatgpt, 100, true);
-        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(dp(84), dp(84));
-        rLp.rightMargin = dp(12);
-        hud.addView(miniRadar, rLp);
-
-        LinearLayout hInfo = new LinearLayout(this);
-        hInfo.setOrientation(LinearLayout.VERTICAL);
-        TextView h1 = new TextView(this);
-        h1.setText("SCANNED " + rep.totalScanned + " MESSAGES");
-        h1.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
-        h1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-        h1.setTextColor(0xFF38D9F5);
-        TextView h2 = new TextView(this);
-        h2.setText("OTP CODES FOUND: " + rep.otps.size() + "\nTEAM ROCKET THREATS: " + rep.threats.size()
-            + "\nSHIELD STATUS: " + (rep.threats.isEmpty() ? "CLEAN ✓" : "ALERT ⚠"));
-        h2.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        h2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
-        h2.setTextColor(rep.threats.isEmpty() ? 0xFF2AE888 : 0xFFFFD036);
-        h2.setPadding(0, dp(3), 0, 0);
-        hInfo.addView(h1);
-        hInfo.addView(h2);
-        hud.addView(hInfo, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        col.addView(hud);
-
-        // Mode Toggle Pills: [OTP VAULT] | [SPAM SHIELD] | [↻ RESCAN]
-        LinearLayout tabs = new LinearLayout(this);
-        tabs.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tLp.topMargin = dp(10);
-        tLp.bottomMargin = dp(10);
-
-        TextView bOtp = makeDexPillButton("🔑 OTP VAULT (" + rep.otps.size() + ")",
-            !scannerShowSpam ? 0xFF38D9F5 : 0xFF162638, !scannerShowSpam ? 0xFF0A1019 : 0xFFC8E2F4, d);
-        bOtp.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { GbaSoundEngine.playCursorMove(MainActivity.this); scannerShowSpam = false; renderScannerTab(); }
-        });
-        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        p1.rightMargin = dp(6);
-        tabs.addView(bOtp, p1);
-
-        TextView bSpam = makeDexPillButton("🛡 SPAM (" + rep.threats.size() + ")",
-            scannerShowSpam ? 0xFFE63946 : 0xFF162638, 0xFFFFFFFF, d);
-        bSpam.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { GbaSoundEngine.playCursorMove(MainActivity.this); scannerShowSpam = true; renderScannerTab(); }
-        });
-        LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        p2.rightMargin = dp(6);
-        tabs.addView(bSpam, p2);
-
-        TextView bRescan = makeDexPillButton("↻", 0xFF162638, 0xFFFFD036, d);
-        bRescan.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { GbaSoundEngine.playMenuSelect(MainActivity.this); renderScannerTab(); }
-        });
-        tabs.addView(bRescan);
-        col.addView(tabs, tLp);
-
-        if (!scannerShowSpam) {
-            if (rep.otps.isEmpty()) {
-                col.addView(makeEmptyInfoCard("NO RECENT OTP CODES", "Verification codes from GCash, Banks, Google, and apps will appear here automatically for 1-tap copying!", d));
-            } else {
-                for (final SmsScannerEngine.OtpHit hit : rep.otps) {
-                    LinearLayout card = new LinearLayout(this);
-                    card.setOrientation(LinearLayout.HORIZONTAL);
-                    card.setGravity(Gravity.CENTER_VERTICAL);
-                    card.setPadding(dp(12), dp(10), dp(12), dp(10));
-                    card.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_DEX_CARD, d));
-                    LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    cLp.bottomMargin = dp(8);
-
-                    LinearLayout left = new LinearLayout(this);
-                    left.setOrientation(LinearLayout.VERTICAL);
-                    TextView codeTv = new TextView(this);
-                    codeTv.setText(hit.code);
-                    codeTv.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-                    codeTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-                    codeTv.setTextColor(0xFF38D9F5);
-                    TextView metaTv = new TextView(this);
-                    metaTv.setText(hit.sender.toUpperCase(Locale.US) + "  •  " + SmsRepository.formatTime(hit.timestamp));
-                    metaTv.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
-                    metaTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
-                    metaTv.setTextColor(0xFFFFD036);
-                    TextView snTv = new TextView(this);
-                    snTv.setText(hit.snippet);
-                    snTv.setTypeface(Typeface.SANS_SERIF);
-                    snTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-                    snTv.setTextColor(0xFFA8C0D6);
-                    snTv.setMaxLines(2);
-                    snTv.setEllipsize(TextUtils.TruncateAt.END);
-                    left.addView(codeTv);
-                    left.addView(metaTv);
-                    left.addView(snTv);
-                    card.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-                    TextView copyBtn = makeDexPillButton("📋 COPY", 0xFF38D9F5, 0xFF0A1019, d);
-                    copyBtn.setOnClickListener(new View.OnClickListener() {
-                        @Override public void onClick(View v) {
-                            GbaSoundEngine.playSendChime(MainActivity.this);
-                            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("OTP", hit.code));
-                            Toast.makeText(MainActivity.this, "Copied OTP: " + hit.code, Toast.LENGTH_SHORT).show();
-                        }
-                    });
-                    LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    bLp.leftMargin = dp(8);
-                    card.addView(copyBtn, bLp);
-                    col.addView(card, cLp);
-                }
+    // ==================== 02 | CHARIZARD ARCHIVE (EVOLUTIONS, TCG CARDS & GAME HISTORY) ====================
+    private void renderCharizardTab() {
+        View v = CharizardTabRenderer.buildView(
+            this,
+            headerTitle,
+            headerSub,
+            new Runnable() {
+                @Override public void run() { renderCharizardTab(); }
+            },
+            new CharizardTabRenderer.ShareCallback() {
+                @Override public void onShareTextToChat(String draftText) { startQuickDispatch(draftText); }
             }
-        } else {
-            if (rep.threats.isEmpty()) {
-                col.addView(makeEmptyInfoCard("TEAM ROCKET SHIELD: ALL CLEAR ✓", "Zero phishing links or suspicious scam texts found across your last " + rep.totalScanned + " incoming messages!", d));
-            } else {
-                for (SmsScannerEngine.SpamHit sp : rep.threats) {
-                    LinearLayout card = new LinearLayout(this);
-                    card.setOrientation(LinearLayout.VERTICAL);
-                    card.setPadding(dp(12), dp(10), dp(12), dp(10));
-                    card.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_DEX_CARD, d));
-                    LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    cLp.bottomMargin = dp(8);
-
-                    TextView t1 = new TextView(this);
-                    t1.setText("⚠ " + sp.reason);
-                    t1.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
-                    t1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-                    t1.setTextColor(0xFFFF5A66);
-                    TextView t2 = new TextView(this);
-                    t2.setText("FROM: " + sp.sender + "  •  " + SmsRepository.formatTime(sp.timestamp));
-                    t2.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-                    t2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
-                    t2.setTextColor(0xFFFFD036);
-                    TextView t3 = new TextView(this);
-                    t3.setText(sp.snippet);
-                    t3.setTypeface(Typeface.SANS_SERIF);
-                    t3.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-                    t3.setTextColor(0xFFC8DAE8);
-                    t3.setMaxLines(3);
-                    t3.setEllipsize(TextUtils.TruncateAt.END);
-                    card.addView(t1);
-                    card.addView(t2);
-                    card.addView(t3);
-                    col.addView(card, cLp);
-                }
-            }
-        }
-
-        sc.addView(col);
-        contentHost.addView(sc);
+        );
+        contentHost.addView(v);
     }
 
     // ==================== 03 | PARTY: 6-SLOT PINNED VIP FAVORITE CONTACTS ====================
@@ -905,173 +748,25 @@ public class MainActivity extends Activity {
             .show();
     }
 
-    // ==================== 04 | RADAR (MAP): LIVE S24 GPS LOCATION SHARE + QUICK TEMPLATES ====================
-    private void renderMapTab() {
-        final float d = getResources().getDisplayMetrics().density;
-        headerTitle.setText("FIELD RADAR");
-        headerSub.setText("// LIVE GPS PING & QUICK SMS DISPATCH");
-
-        ScrollView sc = new ScrollView(this);
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(12), dp(10), dp(12), dp(18));
-
-        // Interactive Radar Map Panel
-        FrameLayout mapBox = new FrameLayout(this);
-        final DexRadarMapView mapView = new DexRadarMapView(this);
-        if (lastGpsSummary != null) {
-            mapView.setBeacon("GPS LOCK ACQUIRED", lastGpsSummary);
-        } else {
-            mapView.setBeacon("TAP 'LOCK MY GPS'", "Ready to ping live coordinates via SMS");
-        }
-        mapBox.addView(mapView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(220)));
-
-        LinearLayout zoomCol = new LinearLayout(this);
-        zoomCol.setOrientation(LinearLayout.VERTICAL);
-        TextView zIn = makeHeaderCircleBtn("＋", d);
-        zIn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { mapView.zoomIn(); } });
-        TextView zOut = makeHeaderCircleBtn("－", d);
-        zOut.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { mapView.zoomOut(); } });
-        LinearLayout.LayoutParams zLp = new LinearLayout.LayoutParams(dp(34), dp(34));
-        zLp.bottomMargin = dp(6);
-        zoomCol.addView(zIn, zLp);
-        zoomCol.addView(zOut, new LinearLayout.LayoutParams(dp(34), dp(34)));
-        FrameLayout.LayoutParams zfLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        zfLp.gravity = Gravity.END | Gravity.BOTTOM;
-        zfLp.setMargins(0, 0, dp(10), dp(10));
-        mapBox.addView(zoomCol, zfLp);
-        col.addView(mapBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(220)));
-
-        // Live GPS Actions Card
-        LinearLayout gpsCard = new LinearLayout(this);
-        gpsCard.setOrientation(LinearLayout.VERTICAL);
-        gpsCard.setPadding(dp(14), dp(12), dp(14), dp(12));
-        gpsCard.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_HOLO_CARD, d));
-        LinearLayout.LayoutParams gLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        gLp.topMargin = dp(10);
-
-        TextView gTitle = new TextView(this);
-        gTitle.setText("📍 LIVE GPS LOCATION SMS");
-        gTitle.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
-        gTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-        gTitle.setTextColor(0xFF38D9F5);
-        gpsCard.addView(gTitle);
-
-        TextView gSub = new TextView(this);
-        gSub.setText(lastGpsSummary != null
-            ? "Locked Coordinates: " + lastGpsSummary + "\nTap SEND LOCATION to text a Google Maps link!"
-            : "Fetch your Galaxy S24 Ultra's real GPS coordinates and text a 1-tap Google Maps pin to anyone.");
-        gSub.setTypeface(Typeface.SANS_SERIF);
-        gSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-        gSub.setTextColor(0xFFD6EAF8);
-        gSub.setPadding(0, dp(4), 0, dp(10));
-        gpsCard.addView(gSub);
-
-        LinearLayout gBtns = new LinearLayout(this);
-        gBtns.setOrientation(LinearLayout.HORIZONTAL);
-        TextView btnLock = makeDexPillButton("◎ LOCK MY GPS", 0xFF38D9F5, 0xFF0A1019, d);
-        btnLock.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                GbaSoundEngine.playMenuSelect(MainActivity.this);
-                fetchLiveGpsLocation();
+    // ==================== 04 | FIRERED POKÉDEX (EXCLUSIVE KANTO #001-#151) ====================
+    private void renderPokedexTab() {
+        View v = FireRedPokedexTabRenderer.buildView(
+            this,
+            headerTitle,
+            headerSub,
+            new Runnable() {
+                @Override public void run() { renderPokedexTab(); }
+            },
+            new CharizardTabRenderer.ShareCallback() {
+                @Override public void onShareTextToChat(String draftText) { startQuickDispatch(draftText); }
             }
-        });
-        LinearLayout.LayoutParams gb1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        gb1.rightMargin = dp(8);
-        gBtns.addView(btnLock, gb1);
-
-        TextView btnShare = makeDexPillButton("📤 SEND LOCATION", 0xFF2AE888, 0xFF0A1019, d);
-        btnShare.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                GbaSoundEngine.playSendChime(MainActivity.this);
-                if (TextUtils.isEmpty(lastGpsShareMsg)) {
-                    fetchLiveGpsLocation();
-                    if (TextUtils.isEmpty(lastGpsShareMsg)) return;
-                }
-                startQuickDispatch(lastGpsShareMsg);
-            }
-        });
-        gBtns.addView(btnShare, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        gpsCard.addView(gBtns);
-        col.addView(gpsCard, gLp);
-
-        // Quick Dispatch SMS Templates Card
-        LinearLayout tplCard = new LinearLayout(this);
-        tplCard.setOrientation(LinearLayout.VERTICAL);
-        tplCard.setPadding(dp(14), dp(12), dp(14), dp(12));
-        tplCard.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_DEX_CARD, d));
-        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tLp.topMargin = dp(10);
-
-        TextView tHdr = new TextView(this);
-        tHdr.setText("⚡ QUICK DISPATCH TEMPLATES (TAP TO SEND)");
-        tHdr.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
-        tHdr.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-        tHdr.setTextColor(0xFFFFD036);
-        tHdr.setPadding(0, 0, 0, dp(6));
-        tplCard.addView(tHdr);
-
-        String[] templates = {
-            "📍 On my way! ETA about 15 mins.",
-            "✅ Just arrived safely!",
-            "📞 Busy right now — I'll call you back soon.",
-            "⚡ Running low on battery, texting from Pokédex Messenger!"
-        };
-        for (final String tpl : templates) {
-            addOptionRow(tplCard, tpl, d, new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    GbaSoundEngine.playCursorMove(MainActivity.this);
-                    startQuickDispatch(tpl);
-                }
-            });
-        }
-        col.addView(tplCard, tLp);
-
-        sc.addView(col);
-        contentHost.addView(sc);
-    }
-
-    private void fetchLiveGpsLocation() {
-        boolean fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
-        boolean coarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
-        if (!fine && !coarse) {
-            requestPermissions(new String[] {
-                Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION
-            }, REQ_LOC_PERM);
-            return;
-        }
-        try {
-            LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
-            Location best = null;
-            if (lm != null) {
-                for (String prov : lm.getProviders(true)) {
-                    Location loc = lm.getLastKnownLocation(prov);
-                    if (loc != null && (best == null || loc.getTime() > best.getTime())) {
-                        best = loc;
-                    }
-                }
-            }
-            if (best != null) {
-                double lat = best.getLatitude();
-                double lng = best.getLongitude();
-                lastGpsSummary = String.format(Locale.US, "%.5f, %.5f (±%.0fm)", lat, lng, best.getAccuracy());
-                lastGpsShareMsg = String.format(Locale.US,
-                    "📍 [DEX-OS LOCATION PING] Here is my current location: https://maps.google.com/?q=%.6f,%.6f", lat, lng);
-                GbaSoundEngine.playReceiveChime(this);
-                Toast.makeText(this, "GPS Locked: " + lastGpsSummary, Toast.LENGTH_SHORT).show();
-                renderMapTab();
-            } else {
-                Toast.makeText(this, "Turn on Location/GPS in Quick Panel and try Lock GPS again.", Toast.LENGTH_LONG).show();
-            }
-        } catch (Throwable e) {
-            Toast.makeText(this, "GPS error: " + e.getMessage(), Toast.LENGTH_LONG).show();
-        }
+        );
+        contentHost.addView(v);
     }
 
     private void startQuickDispatch(String draftMessage) {
         pendingDispatchDraft = draftMessage;
-        Toast.makeText(this, "Pick a recipient to send this dispatch!", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "Pick a contact to share this Pokédex entry in DEX Chat!", Toast.LENGTH_SHORT).show();
         startActivityForResult(new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI), REQ_PICK_DISPATCH_TARGET);
     }
 
@@ -1610,8 +1305,6 @@ public class MainActivity extends Activity {
                 GbaPrefs.setDemoMode(this, false);
             }
             renderActiveTab();
-        } else if (requestCode == REQ_LOC_PERM) {
-            fetchLiveGpsLocation();
         }
     }
 
