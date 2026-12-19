@@ -80,7 +80,8 @@ $updateObj = [ordered]@{
     mandatory    = $false
     sha256       = $sha256
 }
-($updateObj | ConvertTo-Json -Depth 4) | Set-Content -Path (Join-Path $repoRoot "update.json") -Encoding UTF8
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText((Join-Path $repoRoot "update.json"), ($updateObj | ConvertTo-Json -Depth 4), $utf8NoBom)
 
 Write-Output "[7/7] Committing, pushing, and publishing GitHub Release v$vName..."
 Push-Location $repoRoot
