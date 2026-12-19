@@ -42,25 +42,21 @@ public class SmsReceiver extends BroadcastReceiver {
         String body = fullBody.toString();
 
         if (isDeliver && SmsRepository.isDefaultSmsApp(context)) {
-            try {
-                ContentValues cv = new ContentValues();
-                cv.put(Telephony.Sms.ADDRESS, sender);
-                cv.put(Telephony.Sms.BODY, body);
-                cv.put(Telephony.Sms.DATE, ts > 0 ? ts : System.currentTimeMillis());
-                cv.put(Telephony.Sms.READ, 0);
-                cv.put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_INBOX);
-                context.getContentResolver().insert(Telephony.Sms.Inbox.CONTENT_URI, cv);
-            } catch (Throwable ignored) {
-            }
+            SmsRepository.insertSystemSms(
+                context,
+                sender,
+                body,
+                ts > 0 ? ts : System.currentTimeMillis(),
+                Telephony.Sms.MESSAGE_TYPE_INBOX,
+                Telephony.Sms.STATUS_NONE,
+                -1
+            );
         }
 
         GbaSoundEngine.playReceiveChime(context);
         showNotification(context, sender, body);
 
-        Intent refresh = new Intent(SmsRepository.ACTION_SMS_UPDATED);
-        refresh.setPackage(context.getPackageName());
-        refresh.putExtra("address", sender);
-        context.sendBroadcast(refresh);
+        SmsRepository.notifyAppSmsUpdated(context, sender, -1L, 0, null);
     }
 
     private void showNotification(Context ctx, String sender, String body) {

@@ -12,14 +12,17 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Loads real Samsung Galaxy S24 Ultra phonebook contacts + Kanto Gen 1 Trainer Directory
- * and Party Roster for the DEX-OS v5.2 Contacts & Party tabs.
+ * Loads real Samsung Galaxy S24 Ultra phonebook contacts (with real default contact photos
+ * PHOTO_URI / PHOTO_THUMBNAIL_URI and Starred status, falling back strictly to Pokémon Trainer
+ * portraits when a contact has no photo) + Kanto Gen 1 Trainer Directory & Party Roster.
  */
 public final class ContactsRepository {
 
     public static final class ContactEntry {
         public String name;
         public String number;
+        public String photoUri;
+        public boolean isStarred;
         public String tag;
         public int tagColor;
         public int avatarResId;
@@ -46,6 +49,14 @@ public final class ContactsRepository {
     private static List<PartyMon> partyCache;
 
     public static List<ContactEntry> loadContacts(Context ctx, boolean includePhonebook, String query) {
+        return loadContactsInternal(ctx, includePhonebook, true, query);
+    }
+
+    public static List<ContactEntry> loadPhonebookOnly(Context ctx) {
+        return loadContactsInternal(ctx, true, false, "");
+    }
+
+    private static List<ContactEntry> loadContactsInternal(Context ctx, boolean includePhonebook, boolean appendKantoDemo, String query) {
         List<ContactEntry> all = new ArrayList<>();
         String q = (query == null) ? "" : query.trim().toLowerCase(Locale.US);
 
@@ -57,7 +68,10 @@ public final class ContactsRepository {
                     ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
                     new String[] {
                         ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                        ContactsContract.CommonDataKinds.Phone.NUMBER
+                        ContactsContract.CommonDataKinds.Phone.NUMBER,
+                        ContactsContract.CommonDataKinds.Phone.PHOTO_URI,
+                        ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI,
+                        ContactsContract.CommonDataKinds.Phone.STARRED
                     },
                     null,
                     null,
@@ -65,20 +79,36 @@ public final class ContactsRepository {
                 );
                 if (c != null) {
                     int count = 0;
-                    while (c.moveToNext() && count < 400) {
+                    while (c.moveToNext() && count < 800) {
                         String name = c.getString(0);
                         String num = c.getString(1);
+                        String photoFull = c.getString(2);
+                        String photoThumb = c.getString(3);
+                        int starred = c.getInt(4);
                         if (TextUtils.isEmpty(name) || TextUtils.isEmpty(num)) continue;
                         String norm = SmsRepository.normalizeAddress(num);
-                        if (dedup.containsKey(norm)) continue;
+                        if (TextUtils.isEmpty(norm)) continue;
+
+                        ContactEntry existing = dedup.get(norm);
+                        String chosenPhoto = !TextUtils.isEmpty(photoThumb) ? photoThumb : photoFull;
+                        if (existing != null) {
+                            // Keep photo if one entry had a photo and previous didn't
+                            if (TextUtils.isEmpty(existing.photoUri) && !TextUtils.isEmpty(chosenPhoto)) {
+                                existing.photoUri = chosenPhoto;
+                            }
+                            if (starred == 1) existing.isStarred = true;
+                            continue;
+                        }
                         count++;
                         ContactEntry e = new ContactEntry();
                         e.name = name;
                         e.number = num;
-                        e.tag = "S24 CONTACT";
-                        e.tagColor = 0xFF1D63B8;
+                        e.photoUri = chosenPhoto;
+                        e.isStarred = (starred == 1);
+                        e.tag = e.isStarred ? "★ FAVORITE" : "S24 CONTACT";
+                        e.tagColor = e.isStarred ? 0xFFD98A00 : 0xFF1D63B8;
                         e.avatarResId = SmsRepository.pickAvatarForAddress(norm);
-                        e.ringColor = 0xFF38D9F5;
+                        e.ringColor = e.isStarred ? 0xFFFFD036 : 0xFF38D9F5;
                         e.isKantoDemo = false;
                         e.region = "GALAXY PHONEBOOK";
                         dedup.put(norm, e);
@@ -91,12 +121,13 @@ public final class ContactsRepository {
             all.addAll(dedup.values());
         }
 
-        // Append Modern HD Kanto Trainers so Contacts tab is always rich and alive
-        all.add(makeKanto("TRAINER RED", "KANTO_RED", "ELITE CLASS IV", 0xFFE63946, R.drawable.av_red, 0xFFE63946));
-        all.add(makeKanto("PROF. OAK", "KANTO_OAK", "PALLET LAB", 0xFF2AE888, R.drawable.av_oak, 0xFF2AE888));
-        all.add(makeKanto("MISTY", "KANTO_MISTY", "CERULEAN GYM", 0xFF38D9F5, R.drawable.av_misty, 0xFF38D9F5));
-        all.add(makeKanto("RIVAL BLUE", "KANTO_BLUE", "VIRIDIAN GYM", 0xFF8C52FF, R.drawable.av_blue, 0xFFB84AE0));
-        all.add(makeKanto("PIKACHU", "KANTO_PIKACHU", "ELECTRIC • READY", 0xFFE5B100, R.drawable.ic_fr_messenger, 0xFFFFD022));
+        if (appendKantoDemo) {
+            all.add(makeKanto("TRAINER RED", "KANTO_RED", "ELITE CLASS IV", 0xFFE63946, R.drawable.av_red, 0xFFE63946));
+            all.add(makeKanto("PROF. OAK", "KANTO_OAK", "PALLET LAB", 0xFF2AE888, R.drawable.av_oak, 0xFF2AE888));
+            all.add(makeKanto("MISTY", "KANTO_MISTY", "CERULEAN GYM", 0xFF38D9F5, R.drawable.av_misty, 0xFF38D9F5));
+            all.add(makeKanto("RIVAL BLUE", "KANTO_BLUE", "VIRIDIAN GYM", 0xFF8C52FF, R.drawable.av_blue, 0xFFB84AE0));
+            all.add(makeKanto("PIKACHU", "KANTO_PIKACHU", "ELECTRIC • READY", 0xFFE5B100, R.drawable.ic_fr_messenger, 0xFFFFD022));
+        }
 
         if (TextUtils.isEmpty(q)) return all;
         List<ContactEntry> filtered = new ArrayList<>();
@@ -114,6 +145,8 @@ public final class ContactsRepository {
         ContactEntry e = new ContactEntry();
         e.name = name;
         e.number = addr;
+        e.photoUri = null;
+        e.isStarred = false;
         e.tag = tag;
         e.tagColor = tagColor;
         e.avatarResId = avatar;

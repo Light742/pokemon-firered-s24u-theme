@@ -2,9 +2,9 @@
 
 All-in-one Pokémon FireRed & Gen 1 Kanto customization suite built specifically for the **Samsung Galaxy S24 Ultra** (QHD+ `1440 × 3120`, One UI 6.1 / One UI 7, Android 15).
 
-## Download Latest All-in-One APK (`v4.3-DexOS-Pro` • Build #11)
+## Download Latest All-in-One APK (`v4.4-DexOS-Pro` • Build #12)
 
-- **Latest Release Page:** [v4.3-DexOS-Pro (Build #11)](https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest)
+- **Latest Release Page:** [v4.4-DexOS-Pro (Build #12)](https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest)
 - **Direct Latest APK:** [Download `Pokemon_FireRed_S24Ultra_AllInOne.apk`](https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest/download/Pokemon_FireRed_S24Ultra_AllInOne.apk)
 - **Live OTA Update Feed:** [`update.json`](https://raw.githubusercontent.com/Light742/pokemon-firered-s24u-theme/main/update.json)
 
@@ -19,9 +19,10 @@ All-in-one Pokémon FireRed & Gen 1 Kanto customization suite built specifically
    - Core Samsung/Android apps + custom Gen 1 logos for **Facebook (Squirtle)**, **YouTube (Charizard)**, **Messenger (Pikachu)**, **ChatGPT (Alakazam)**, **Gemini (Mew)**, and **GCash (Meowth)**.
 3. **Cute Peeking Charmander Status Bar Battery Replacement:** Live horizontal battery overlay replacing Samsung's top-right status bar battery pill with real-time `X / Y / Size / Cover Mask / Bar Color` calibration controls.
 4. **8 Modern HD Gen 1 Pokémon Quick Panel Tiles:** Charmander (Flashlight), Magnemite (Wi-Fi), Pikachu (Bluetooth), Pidgeot (Flight Mode), Snorlax (Power Save), Abra (Location), Jigglypuff (Sound/Vibrate), and Poliwhirl (Auto-Rotate).
-5. **Modern `DEX-OS v5.2 Pro` Pokédex Messenger & Pokédex Contacts (`v4.3`):**
-   - **Real S24 Ultra Dual-SIM SMS & Live Delivery Statuses:** Dual-SIM routing + sanitized numbers + live S24-style statuses in every bubble (`⏳ SENDING...` → `✓ SENT` → `✓✓ DELIVERED` / `✕ FAILED • TAP TO RETRY`) + inline `SEND_SMS` permission prompt.
-   - **01 `DEX INBOX` & 02 `DEX CHAT`:** Modern HD Kanto avatars, live search, Holo-Cyan bubbles, and interactive `⚡ DEX` Holographic Stat Cards.
+5. **Modern `DEX-OS v5.2 Pro` Pokédex Messenger & Pokédex Contacts (`v4.4`):**
+   - **Real S24 Ultra Conversation Sync & Live Delivery Statuses:** Manifest-registered `SmsStatusReceiver` + durable sent-SMS store + `Telephony.Sms` `THREAD_ID` sync + live `ContentObserver` updates + automatic mark-as-read on open, with live bubble statuses (`⏳ SENDING...` → `✓ SENT` → `✓✓ DELIVERED` / `✕ FAILED • TAP TO RETRY`).
+   - **Real Contact Photos First + Editable Real-Person Quick Contacts:** Displays each contact's real default phone photo (falling back to Pokémon Trainer portraits only when no photo exists), and auto-populates the top Quick Contacts bar strictly with real saved people (filtering out banks, digital banks, e-wallets, telecoms & shortcodes) with in-app **`✎ EDIT`** customization!
+   - **01 `DEX INBOX` & 02 `DEX CHAT`:** Real contact avatars, live search, Holo-Cyan bubbles, and interactive `⚡ DEX` Holographic Stat Cards.
    - **03 `SCANNER` (OTP Vault & Spam Shield):** Live inbox scanner with **1-tap OTP copy** (GCash, banks, logins) + **Team Rocket Spam Shield** flagging phishing links & scam SMS.
    - **04 `PARTY` (6-Slot VIP Speed-Dial):** Pin 6 real S24 favorite contacts paired with Gen 1 partner icons for instant 1-tap Call, Chat, or Edit.
    - **05 `RADAR` (Live GPS Share & Quick Dispatch):** Lock real S24 GPS coordinates and SMS a clickable Google Maps link directly to any contact, plus 4 instant Quick Dispatch templates.

@@ -12,6 +12,7 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
+import android.database.ContentObserver;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -20,6 +21,8 @@ import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.ContactsContract;
 import android.provider.Telephony;
 import android.text.Editable;
@@ -92,11 +95,32 @@ public class MainActivity extends Activity {
     private final List<ContactsRepository.ContactEntry> contacts = new ArrayList<>();
 
     private EditText activeNewNumberInput;
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+
+    private final Runnable debouncedInboxRefresh = new Runnable() {
+        @Override
+        public void run() {
+            if (!isFinishing() && (activeTab == TAB_INBOX || activeTab == TAB_SCANNER || activeTab == TAB_TRAINER)) {
+                renderActiveTab();
+            }
+        }
+    };
+
+    private final ContentObserver smsDbObserver = new ContentObserver(new Handler(Looper.getMainLooper())) {
+        @Override
+        public void onChange(boolean selfChange) {
+            uiHandler.removeCallbacks(debouncedInboxRefresh);
+            uiHandler.postDelayed(debouncedInboxRefresh, 320L);
+        }
+    };
 
     private final BroadcastReceiver smsRefreshReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            if (activeTab == TAB_INBOX || activeTab == TAB_SCANNER) renderActiveTab();
+            uiHandler.removeCallbacks(debouncedInboxRefresh);
+            if (activeTab == TAB_INBOX || activeTab == TAB_SCANNER || activeTab == TAB_TRAINER) {
+                renderActiveTab();
+            }
         }
     };
 
@@ -135,13 +159,19 @@ public class MainActivity extends Activity {
         } else {
             registerReceiver(smsRefreshReceiver, f);
         }
+        try {
+            getContentResolver().registerContentObserver(Telephony.Sms.CONTENT_URI, true, smsDbObserver);
+        } catch (Throwable ignored) {
+        }
         renderActiveTab();
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        uiHandler.removeCallbacks(debouncedInboxRefresh);
         try { unregisterReceiver(smsRefreshReceiver); } catch (Throwable ignored) {}
+        try { getContentResolver().unregisterContentObserver(smsDbObserver); } catch (Throwable ignored) {}
     }
 
     private void buildShellUi() {
@@ -332,21 +362,54 @@ public class MainActivity extends Activity {
 
         EditText search = makeDexSearchBar("🔍  Search chats...", d);
         LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        sLp.setMargins(dp(12), dp(10), dp(12), dp(8));
+        sLp.setMargins(dp(12), dp(10), dp(12), dp(6));
         wrap.addView(search, sLp);
 
-        // Quick-Status Avatar Strip
+        // Quick Contacts Section Header (with 1-tap EDIT button in real S24 SMS mode)
+        if (!demo) {
+            LinearLayout qcHdr = new LinearLayout(this);
+            qcHdr.setOrientation(LinearLayout.HORIZONTAL);
+            qcHdr.setGravity(Gravity.CENTER_VERTICAL);
+            qcHdr.setPadding(dp(14), dp(2), dp(14), dp(4));
+
+            TextView qcLbl = new TextView(this);
+            qcLbl.setText("QUICK CONTACTS  •  REAL PEOPLE");
+            qcLbl.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            qcLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
+            qcLbl.setTextColor(0xFF7FA2C2);
+            qcHdr.addView(qcLbl, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView qcEdit = new TextView(this);
+            qcEdit.setText("✎ EDIT QUICK CONTACTS");
+            qcEdit.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+            qcEdit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
+            qcEdit.setTextColor(0xFFFFD036);
+            qcEdit.setPadding(dp(9), dp(4), dp(9), dp(4));
+            qcEdit.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_PILL, d, 0xFF1A293B));
+            qcEdit.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    GbaSoundEngine.playMenuSelect(MainActivity.this);
+                    QuickContactsManager.showManageQuickContactsDialog(MainActivity.this, allThreads, new Runnable() {
+                        @Override public void run() { renderInboxTab(); }
+                    });
+                }
+            });
+            qcHdr.addView(qcEdit);
+            wrap.addView(qcHdr);
+        }
+
+        // Real-Person Quick Contacts Strip (uses contact default photo first; Pokémon Trainer fallback only if no photo)
         HorizontalScrollView hsv = new HorizontalScrollView(this);
         hsv.setHorizontalScrollBarEnabled(false);
         LinearLayout strip = new LinearLayout(this);
         strip.setOrientation(LinearLayout.HORIZONTAL);
-        strip.setPadding(dp(12), dp(2), dp(12), dp(10));
+        strip.setPadding(dp(12), dp(2), dp(12), dp(8));
 
         int[] rings = { 0xFF2AE888, 0xFF38D9F5, 0xFFFFB703, 0xFFB84AE0, 0xFFE63946 };
-        String[] statuses = { "active", "online", "recent", "synced", "ready" };
-        int maxStrip = Math.min(8, allThreads.size());
-        for (int i = 0; i < maxStrip; i++) {
-            final SmsRepository.ThreadItem item = allThreads.get(i);
+        List<QuickContactsManager.QuickItem> quickItems = QuickContactsManager.getQuickContacts(this, allThreads, demo);
+        for (int i = 0; i < quickItems.size(); i++) {
+            final QuickContactsManager.QuickItem qi = quickItems.get(i);
             LinearLayout col = new LinearLayout(this);
             col.setOrientation(LinearLayout.VERTICAL);
             col.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -354,12 +417,12 @@ public class MainActivity extends Activity {
             cLp.rightMargin = dp(8);
 
             CircularAvatarView av = new CircularAvatarView(this);
-            av.setAvatar(item.avatarResId, rings[i % rings.length], true, rings[i % rings.length]);
+            av.setContactAvatar(qi.photoUri, qi.avatarResId, rings[i % rings.length], true, rings[i % rings.length]);
             col.addView(av, new LinearLayout.LayoutParams(dp(54), dp(54)));
 
             TextView nm = new TextView(this);
-            String shortName = item.displayName != null && item.displayName.length() > 9
-                ? item.displayName.substring(0, 9) : item.displayName;
+            String shortName = qi.displayName != null && qi.displayName.length() > 9
+                ? qi.displayName.substring(0, 9) : qi.displayName;
             nm.setText(shortName);
             nm.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
             nm.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
@@ -371,24 +434,127 @@ public class MainActivity extends Activity {
             col.addView(nm, nLp);
 
             TextView st = new TextView(this);
-            st.setText(statuses[i % statuses.length]);
+            st.setText(TextUtils.isEmpty(qi.statusLabel) ? "contact" : qi.statusLabel);
             st.setTypeface(Typeface.SANS_SERIF);
             st.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f);
             st.setTextColor(rings[i % rings.length]);
             st.setGravity(Gravity.CENTER);
             col.addView(st);
 
+            final Runnable openQuickChat = new Runnable() {
+                @Override
+                public void run() {
+                    GbaSoundEngine.playMenuSelect(MainActivity.this);
+                    Intent ci = new Intent(MainActivity.this, ChatActivity.class);
+                    ci.putExtra("address", qi.address);
+                    ci.putExtra("name", qi.displayName);
+                    ci.putExtra("photo_uri", qi.photoUri);
+                    ci.putExtra("subtitle", demo ? "KANTO LINK" : qi.address);
+                    ci.putExtra("avatar", qi.avatarResId);
+                    ci.putExtra("demo", demo);
+                    startActivity(ci);
+                }
+            };
+
             col.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { openThread(item); }
+                @Override public void onClick(View v) { openQuickChat.run(); }
             });
+
+            if (!demo) {
+                col.setOnLongClickListener(new View.OnLongClickListener() {
+                    @Override
+                    public boolean onLongClick(View v) {
+                        GbaSoundEngine.playMenuSelect(MainActivity.this);
+                        QuickContactsManager.showQuickItemOptionsDialog(MainActivity.this, qi, allThreads, openQuickChat, new Runnable() {
+                            @Override public void run() { renderInboxTab(); }
+                        });
+                        return true;
+                    }
+                });
+            }
             strip.addView(col, cLp);
         }
+
+        // Trailing "+ / ✎ Edit" Circular Tile inside the Quick Contacts strip
+        if (!demo) {
+            LinearLayout editTile = new LinearLayout(this);
+            editTile.setOrientation(LinearLayout.VERTICAL);
+            editTile.setGravity(Gravity.CENTER_HORIZONTAL);
+            LinearLayout.LayoutParams eLp = new LinearLayout.LayoutParams(dp(64), ViewGroup.LayoutParams.WRAP_CONTENT);
+
+            TextView eCircle = new TextView(this);
+            eCircle.setText("＋");
+            eCircle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f);
+            eCircle.setTextColor(0xFFFFD036);
+            eCircle.setGravity(Gravity.CENTER);
+            eCircle.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_AVATAR_RING, d, 0xCCFFD036));
+            editTile.addView(eCircle, new LinearLayout.LayoutParams(dp(54), dp(54)));
+
+            TextView eNm = new TextView(this);
+            eNm.setText("Edit");
+            eNm.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+            eNm.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+            eNm.setTextColor(0xFFFFD036);
+            eNm.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams enLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            enLp.topMargin = dp(4);
+            editTile.addView(eNm, enLp);
+
+            TextView eSub = new TextView(this);
+            eSub.setText("customize");
+            eSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
+            eSub.setTextColor(0xFF8CA5BE);
+            eSub.setGravity(Gravity.CENTER);
+            editTile.addView(eSub);
+
+            editTile.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    GbaSoundEngine.playMenuSelect(MainActivity.this);
+                    QuickContactsManager.showManageQuickContactsDialog(MainActivity.this, allThreads, new Runnable() {
+                        @Override public void run() { renderInboxTab(); }
+                    });
+                }
+            });
+            strip.addView(editTile, eLp);
+        }
+
         hsv.addView(strip);
         wrap.addView(hsv);
 
         if (!demo && (!SmsRepository.hasReadSmsPermission(this) || !SmsRepository.hasSendSmsPermission(this))) {
             wrap.addView(makePermissionCard("ENABLE REAL S24 ULTRA SMS",
                 "Grant SMS, Contacts & Phone State permissions to read and send live texts with delivery status.", d));
+        } else if (!demo && !SmsRepository.isDefaultSmsApp(this)) {
+            LinearLayout defBar = new LinearLayout(this);
+            defBar.setOrientation(LinearLayout.HORIZONTAL);
+            defBar.setGravity(Gravity.CENTER_VERTICAL);
+            defBar.setPadding(dp(12), dp(8), dp(10), dp(8));
+            defBar.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_DEX_CARD, d));
+            LinearLayout.LayoutParams dbLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            dbLp.setMargins(dp(12), 0, dp(12), dp(8));
+
+            TextView dbTxt = new TextView(this);
+            dbTxt.setText("⚡ Set as Default SMS to sync sent messages across all phone SMS apps");
+            dbTxt.setTypeface(Typeface.SANS_SERIF);
+            dbTxt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+            dbTxt.setTextColor(0xFFC8E2F4);
+            defBar.addView(dbTxt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView dbBtn = makeDexPillButton("SET DEFAULT", 0xFF38D9F5, 0xFF0A1019, d);
+            dbBtn.setPadding(dp(10), dp(6), dp(10), dp(6));
+            dbBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
+            dbBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    GbaSoundEngine.playMenuSelect(MainActivity.this);
+                    requestDefaultSmsRole();
+                }
+            });
+            LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            btnLp.leftMargin = dp(8);
+            defBar.addView(dbBtn, btnLp);
+            wrap.addView(defBar, dbLp);
         }
 
         final ListView lv = new ListView(this);
@@ -634,8 +800,12 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             cLp.bottomMargin = dp(8);
 
+            final SmsRepository.ContactProfile vipProfile = isBound
+                ? SmsRepository.resolveContactProfile(this, vipNum, null) : null;
+            final String vipPhotoUri = vipProfile != null ? vipProfile.photoUri : null;
+
             CircularAvatarView av = new CircularAvatarView(this);
-            av.setAvatar(partner.avatarResId, isBound ? partner.type1Color : 0xFF3E5266, isBound, 0xFF2AE888);
+            av.setContactAvatar(vipPhotoUri, partner.avatarResId, isBound ? partner.type1Color : 0xFF3E5266, isBound, 0xFF2AE888);
             LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(dp(52), dp(52));
             aLp.rightMargin = dp(12);
             card.addView(av, aLp);
@@ -681,8 +851,9 @@ public class MainActivity extends Activity {
                         Intent ci = new Intent(MainActivity.this, ChatActivity.class);
                         ci.putExtra("address", vipNum);
                         ci.putExtra("name", vipName);
+                        ci.putExtra("photo_uri", vipPhotoUri);
                         ci.putExtra("subtitle", "VIP PARTY #" + (slotIdx + 1));
-                        ci.putExtra("avatar", partner.avatarResId);
+                        ci.putExtra("avatar", SmsRepository.pickAvatarForAddress(vipNum));
                         ci.putExtra("demo", false);
                         startActivity(ci);
                     }
@@ -1166,7 +1337,7 @@ public class MainActivity extends Activity {
         top.setGravity(Gravity.CENTER_VERTICAL);
 
         CircularAvatarView av = new CircularAvatarView(this);
-        av.setAvatar(c.avatarResId, c.ringColor, true, 0xFF2AE888);
+        av.setContactAvatar(c.photoUri, c.avatarResId, c.ringColor, true, 0xFF2AE888);
         LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(dp(64), dp(64));
         aLp.rightMargin = dp(14);
         top.addView(av, aLp);
@@ -1202,6 +1373,7 @@ public class MainActivity extends Activity {
                 Intent i = new Intent(MainActivity.this, ChatActivity.class);
                 i.putExtra("address", c.number);
                 i.putExtra("name", c.name);
+                i.putExtra("photo_uri", c.photoUri);
                 i.putExtra("subtitle", c.tag);
                 i.putExtra("avatar", c.avatarResId);
                 i.putExtra("demo", c.isKantoDemo);
@@ -1347,6 +1519,7 @@ public class MainActivity extends Activity {
         Intent i = new Intent(this, ChatActivity.class);
         i.putExtra("address", item.address);
         i.putExtra("name", item.displayName);
+        i.putExtra("photo_uri", item.photoUri);
         i.putExtra("subtitle", item.subtitle);
         i.putExtra("avatar", item.avatarResId);
         i.putExtra("demo", item.address != null && item.address.startsWith("KANTO_"));
@@ -1433,6 +1606,9 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQ_PERMS) {
+            if (SmsRepository.hasReadSmsPermission(this)) {
+                GbaPrefs.setDemoMode(this, false);
+            }
             renderActiveTab();
         } else if (requestCode == REQ_LOC_PERM) {
             fetchLiveGpsLocation();
@@ -1502,7 +1678,7 @@ public class MainActivity extends Activity {
             card.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_DEX_CARD, d));
 
             CircularAvatarView av = new CircularAvatarView(MainActivity.this);
-            av.setAvatar(item.avatarResId, item.unreadCount > 0 ? 0xFFE63946 : 0xFF38D9F5, item.unreadCount > 0, 0xFFE63946);
+            av.setContactAvatar(item.photoUri, item.avatarResId, item.unreadCount > 0 ? 0xFFE63946 : 0xFF38D9F5, item.unreadCount > 0, 0xFFE63946);
             LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(dp(48), dp(48));
             aLp.rightMargin = dp(12);
             card.addView(av, aLp);
@@ -1578,7 +1754,7 @@ public class MainActivity extends Activity {
             card.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_DEX_CARD, d));
 
             CircularAvatarView av = new CircularAvatarView(MainActivity.this);
-            av.setAvatar(c.avatarResId, c.ringColor, true, 0xFF2AE888);
+            av.setContactAvatar(c.photoUri, c.avatarResId, c.ringColor, true, 0xFF2AE888);
             LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(dp(46), dp(46));
             aLp.rightMargin = dp(10);
             card.addView(av, aLp);
@@ -1636,6 +1812,7 @@ public class MainActivity extends Activity {
                     Intent i = new Intent(MainActivity.this, ChatActivity.class);
                     i.putExtra("address", c.number);
                     i.putExtra("name", c.name);
+                    i.putExtra("photo_uri", c.photoUri);
                     i.putExtra("subtitle", c.tag);
                     i.putExtra("avatar", c.avatarResId);
                     i.putExtra("demo", c.isKantoDemo);

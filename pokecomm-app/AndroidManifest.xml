@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.firered.pokecomm"
-    android:versionCode="11"
-    android:versionName="4.3-DexOS-Pro">
+    android:versionCode="12"
+    android:versionName="4.4-DexOS-Pro">
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
 
@@ -250,6 +250,15 @@
         </service>
 
         <!-- 5. Android Default SMS App Receivers & Service -->
+        <receiver
+            android:name=".SmsStatusReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.firered.pokecomm.SMS_SENT_STATUS" />
+                <action android:name="com.firered.pokecomm.SMS_DELIVERED_STATUS" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".SmsReceiver"
             android:exported="true"

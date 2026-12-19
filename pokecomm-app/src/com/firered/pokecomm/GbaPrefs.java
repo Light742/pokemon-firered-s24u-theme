@@ -57,7 +57,13 @@ public final class GbaPrefs {
     }
 
     public static boolean isDemoMode(Context c) {
-        return sp(c).getBoolean("demo_mode", true);
+        if (!sp(c).contains("demo_mode")) {
+            // Auto-default to real S24 SMS mode whenever SMS permission is already granted
+            boolean hasSms = c.checkSelfPermission(android.Manifest.permission.READ_SMS)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            return !hasSms;
+        }
+        return sp(c).getBoolean("demo_mode", false);
     }
 
     public static void setDemoMode(Context c, boolean v) {
@@ -193,5 +199,52 @@ public final class GbaPrefs {
             .putString("vip_name_" + slot, name == null ? "" : name.trim())
             .putString("vip_num_" + slot, number == null ? "" : number.trim())
             .apply();
+    }
+
+    // Durable Local Sent SMS Store (guarantees outgoing messages persist & update threads immediately
+    // even if Pokédex Messenger is not currently set as the Android Default SMS App)
+    public static String getLocalSentJson(Context c) {
+        return sp(c).getString("local_sent_sms_v1", "[]");
+    }
+
+    public static void setLocalSentJson(Context c, String json) {
+        sp(c).edit().putString("local_sent_sms_v1", json == null ? "[]" : json).apply();
+    }
+
+    // Per-thread local "last read timestamp" so unread badges clear even when not Default SMS App
+    public static long getThreadReadTimestamp(Context c, String normAddr) {
+        if (normAddr == null || normAddr.isEmpty()) return 0L;
+        return sp(c).getLong("read_ts_" + normAddr, 0L);
+    }
+
+    public static void setThreadReadTimestamp(Context c, String normAddr, long ts) {
+        if (normAddr == null || normAddr.isEmpty()) return;
+        sp(c).edit().putLong("read_ts_" + normAddr, ts).apply();
+    }
+
+    // Editable Quick Contacts bar (above Inbox & Chat)
+    public static boolean isQuickContactsCustomized(Context c) {
+        return sp(c).getBoolean("quick_contacts_customized", false);
+    }
+
+    public static String getQuickContactsJson(Context c) {
+        return sp(c).getString("quick_contacts_v1", "[]");
+    }
+
+    public static void saveQuickContactsJson(Context c, String json, boolean customized) {
+        sp(c).edit()
+            .putString("quick_contacts_v1", json == null ? "[]" : json)
+            .putBoolean("quick_contacts_customized", customized)
+            .apply();
+    }
+
+    // Per-install secret token for verifying PendingIntent carrier callbacks in SmsStatusReceiver
+    public static synchronized String getBroadcastToken(Context c) {
+        String tok = sp(c).getString("sms_cb_token", "");
+        if (tok == null || tok.isEmpty()) {
+            tok = Long.toHexString(Double.doubleToLongBits(Math.random())) + "_" + System.currentTimeMillis();
+            sp(c).edit().putString("sms_cb_token", tok).apply();
+        }
+        return tok;
     }
 }

@@ -1,8 +1,8 @@
 {
-    "versionCode":  11,
-    "versionName":  "4.3-DexOS-Pro",
+    "versionCode":  12,
+    "versionName":  "4.4-DexOS-Pro",
     "apkUrl":  "https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest/download/Pokemon_FireRed_S24Ultra_AllInOne.apk",
-    "releaseNotes":  "- FIXED real S24 Ultra SMS sending (Dual-SIM routing + sanitized numbers + inline SEND_SMS permission prompt)\n- ADDED live S24-style SMS delivery statuses: SENDING -\u003e SENT -\u003e DELIVERED / FAILED (Tap to Retry)\n- UPGRADED Scanner tab: Live OTP Vault (1-tap Copy OTP) + Team Rocket Spam/Phishing Shield\n- UPGRADED Party tab: 6-Slot Pinned VIP Contacts w/ 1-tap Call \u0026 Chat\n- UPGRADED Radar (Map) tab: Live S24 GPS Location SMS Sharer + Quick Dispatch Templates\n- UPGRADED Trainer ID tab: Editable Name, Real SMS Stats, Dual-SIM Picker \u0026 Auto SMS Signature",
+    "releaseNotes":  "- FIXED conversation updating on phone: manifest SmsStatusReceiver + durable sent-SMS persistence + Telephony.Sms thread sync + live ContentObserver + auto mark-as-read\n- REAL CONTACT PHOTOS FIRST: Uses each contact\u0027s default phone image when available, falling back to Pokemon Trainers only when no photo exists\n- EDITABLE QUICK CONTACTS (REAL PEOPLE ONLY): Auto-filters out banks, digital banks, e-wallets, telecoms \u0026 shortcodes, with \u0027+ / Edit\u0027 customization in Inbox \u0026 Chat",
     "mandatory":  false,
-    "sha256":  "9a95095a668a4c396b7a1a2f36d9771932734cd8d1fe8d62f76eabbb19feba29"
+    "sha256":  "b5751164ee28bd088bceff0f720947ccb021fe671fb779b35c9119234ebfb747"
 }
