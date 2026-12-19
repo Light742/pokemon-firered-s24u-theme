@@ -1,8 +1,8 @@
 {
-    "versionCode":  19,
-    "versionName":  "5.1-DexOS-MegaX",
+    "versionCode":  20,
+    "versionName":  "5.2-DexOS-MegaX",
     "apkUrl":  "https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest/download/Pokemon_FireRed_S24Ultra_AllInOne.apk",
-    "releaseNotes":  "- NEW 60-FRAME EVOLUTION ANIMATION (4x15): Full 15-frame animations for Charmander, Charmeleon, Charizard, and Mega Charizard X!\n- EQUAL 25% SCROLL SHARES: Scroll length across the app list is split evenly (0-25% Charmander | 25-50% Charmeleon | 50-75% Charizard | 75-100% Charizard X) with a 4-segment color-coded arc \u0026 live stage indicator\n- GLOWING RED POKE BALL RELEASE FLASH: Crossing any 25% boundary lights up the outgoing Pokemon silhouette in glowing Pokeball red, emits a light beam \u0026 shockwave ring, and materializes the next Pokemon from a glowing red silhouette into full HD color!\n- Includes the 48-frame neon-cyan Poke Ball video swipe-up/down transition \u0026 verified zero crashes on Android 15 (API 35) emulator!",
+    "releaseNotes":  "- SPRITE ORIENTATION FIX: Pokemon runner now faces LEFT when scrolling DOWN (clockwise Poke Ball roll physics!) and faces RIGHT when scrolling UP (counterclockwise)\n- Full 60-frame evolution animation (4x15: Charmander -\u003e Charmeleon -\u003e Charizard -\u003e Mega Charizard X) split evenly at 25% each of total app-list scroll length\n- Glowing red Poke Ball release silhouette + light beam + shockwave ring across every 25% transition\n- Verified live with zero crashes on Android 15 (API 35) emulator!",
     "mandatory":  false,
-    "sha256":  "74e3e681be6d799514fa447fd8c4f7a29c878e6c19923f649938e669d202448a"
+    "sha256":  "469bf8c90d2976b290b7f12486c06bf9900630782601b95378bac78857c2b138"
 }

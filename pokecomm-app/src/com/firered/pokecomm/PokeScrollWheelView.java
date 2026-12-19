@@ -28,8 +28,8 @@ import java.util.Locale;
  *       * 25% – 50% -> CHARMELEON     (15-frame run cycle)
  *       * 50% – 75% -> CHARIZARD      (15-frame soaring wingbeat cycle)
  *       * 75% –100% -> CHARIZARD X    (15-frame blue-flame wingbeat cycle)
- *   - Scroll down -> Poké Ball rotates CLOCKWISE, runner faces RIGHT
- *   - Scroll up   -> Poké Ball rotates COUNTERCLOCKWISE, runner faces LEFT
+ *   - Scroll down -> Poké Ball rotates CLOCKWISE, runner faces LEFT (running against top roll)
+ *   - Scroll up   -> Poké Ball rotates COUNTERCLOCKWISE, runner faces RIGHT
  *   - Poké Ball Release Transition:
  *       * Whenever crossing a 25% boundary, the outgoing Pokémon illuminates into a
  *         glowing red silhouette pulled by a Poké Ball light beam, bursts in a crimson-white
@@ -88,7 +88,7 @@ public final class PokeScrollWheelView extends View {
     private float wheelAngleDeg = 0f;
     private float velocityPxPerSec = 0f;
     private float smoothSpeed = 0f;
-    private int facingDir = 1; // +1 = right (clockwise / scroll down), -1 = left (counterclockwise / scroll up)
+    private int facingDir = -1; // -1 = left (clockwise / scroll down), +1 = right (counterclockwise / scroll up)
     private float animPhase = 0f;
     private float idleBounce = 0f;
     private float scrollFraction = 0f; // 0..1 across total app list scroll length
@@ -268,10 +268,10 @@ public final class PokeScrollWheelView extends View {
 
     public void onListScrolled(float dyPx, float fraction01, String letter) {
         if (Math.abs(dyPx) > 0.25f) {
-            // Scroll down (dyPx > 0) => CLOCKWISE (+angle) & runner faces RIGHT (+1)
-            // Scroll up   (dyPx < 0) => COUNTERCLOCKWISE (-angle) & runner faces LEFT (-1)
+            // Scroll down (dyPx > 0) => CLOCKWISE (+angle) & runner faces LEFT (-1)
+            // Scroll up   (dyPx < 0) => COUNTERCLOCKWISE (-angle) & runner faces RIGHT (+1)
             wheelAngleDeg += dyPx * 0.24f;
-            facingDir = dyPx >= 0f ? 1 : -1;
+            facingDir = dyPx >= 0f ? -1 : 1;
             velocityPxPerSec = Math.max(-3600f, Math.min(3600f, dyPx * 46f));
         }
         scrollFraction = Math.max(0f, Math.min(1f, fraction01));
@@ -338,7 +338,7 @@ public final class PokeScrollWheelView extends View {
             float delta = frac - scrollFraction;
             wheelAngleDeg += delta * 260f;
             if (Math.abs(delta) > 0.002f) {
-                facingDir = delta > 0f ? 1 : -1;
+                facingDir = delta > 0f ? -1 : 1;
                 velocityPxPerSec = delta > 0f ? 1500f : -1500f;
             }
             scrollFraction = frac;
@@ -629,7 +629,7 @@ public final class PokeScrollWheelView extends View {
         }
 
         // 6. Stage Name & Scroll Share Percentage tucked below the Poké Ball
-        String dirArrow = smoothSpeed > 12f ? (facingDir > 0 ? " ↻" : " ↺") : "";
+        String dirArrow = smoothSpeed > 12f ? (facingDir < 0 ? " ↻" : " ↺") : "";
         int pct = Math.round(scrollFraction * 100f);
         textPaint.setTextAlign(Paint.Align.CENTER);
         textPaint.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
