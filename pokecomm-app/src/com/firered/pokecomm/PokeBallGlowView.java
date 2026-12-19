@@ -1,46 +1,93 @@
 package com.firered.pokecomm;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.RadialGradient;
-import android.graphics.Shader;
+import android.graphics.Rect;
+import android.graphics.RectF;
 import android.view.View;
 
+import java.io.InputStream;
+import java.util.Locale;
+
 /**
- * Real-time GPU-friendly Poké Ball Glow Shader overlay aligned to wall_homescreen_amoled.jpg.
- * Replaces Samsung One UI Home's default fade-out when swiping up:
- *   p = 0.00 -> subtle breathing idle core pulse
- *   p = 0.00..0.30 -> center button wakes up with crimson-amber glow
- *   p = 0.30..0.70 -> expanding radiant aura + glowing equator ring + rising fire embers
- *   p = 0.70..1.00 -> dramatic FireRed Gold bloom crystallizing into the App List Drawer
+ * Frame-accurate, 120Hz bidirectional Poké Ball Video Scrubber powered by the user's
+ * custom neon-cyan Poké Ball reference video (trimmed cleanly from t=0.50s to remove
+ * any baked-in clock/dock starting frames -> 48 flat assets pba_00.jpg .. pba_47.jpg).
+ *
+ *   - Swipe UP   -> Plays forward (00 -> 47): silk ribbon sweeps up -> neon rim ignites -> plasma surge!
+ *   - Swipe DOWN -> Plays smoothly IN REVERSE (47 -> 00) back to the pure resting wallpaper!
+ *   - At rest (p=0.0) -> alpha=0 so native 1440x3120 wall_homescreen_amoled.jpg stays razor-sharp.
  */
 public final class PokeBallGlowView extends View {
 
-    private float progress = 0f; // 0.0 (home) -> 1.0 (drawer open)
-    private float idlePhase = 0f;
-    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    public static final int FRAME_COUNT = 48;
 
-    private static final int EMBER_COUNT = 24;
-    private final float[] emberX = new float[EMBER_COUNT];
-    private final float[] emberSeedY = new float[EMBER_COUNT];
-    private final float[] emberSize = new float[EMBER_COUNT];
-    private final float[] emberSpeed = new float[EMBER_COUNT];
+    private final Bitmap[] frames = new Bitmap[FRAME_COUNT];
+    private volatile boolean preloadStarted = false;
+    private volatile boolean disposed = false;
+
+    private float progress = 0f; // 0.0 (resting Home) -> 1.0 (full neon plasma / Drawer open)
+    private float idlePhase = 0f;
+
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Rect srcRect = new Rect();
+    private final RectF dstRect = new RectF();
 
     public PokeBallGlowView(Context ctx) {
         super(ctx);
-        for (int i = 0; i < EMBER_COUNT; i++) {
-            float t = (i * 0.6180339f) % 1f;
-            emberX[i] = 0.14f + t * 0.72f;
-            emberSeedY[i] = ((i * 0.371f) % 1f);
-            emberSize[i] = 2.0f + (i % 4) * 1.15f;
-            emberSpeed[i] = 0.45f + (i % 5) * 0.18f;
+        startPreload(ctx.getApplicationContext());
+    }
+
+    private void startPreload(final Context appCtx) {
+        if (preloadStarted) return;
+        preloadStarted = true;
+
+        // Decode frame 0 immediately so the very first swipe pixel has zero delay
+        frames[0] = decodeFrame(appCtx, 0);
+
+        Thread loader = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                for (int i = 1; i < FRAME_COUNT && !disposed; i++) {
+                    if (frames[i] == null) {
+                        frames[i] = decodeFrame(appCtx, i);
+                    }
+                }
+                if (!disposed) {
+                    post(new Runnable() {
+                        @Override public void run() { invalidate(); }
+                    });
+                }
+            }
+        }, "PokeBallAnimPreloader");
+        loader.setPriority(Thread.NORM_PRIORITY - 1);
+        loader.setDaemon(true);
+        loader.start();
+    }
+
+    private static Bitmap decodeFrame(Context ctx, int idx) {
+        InputStream in = null;
+        try {
+            String path = String.format(Locale.US, "pba_%02d.jpg", idx);
+            in = ctx.getAssets().open(path);
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inPreferredConfig = Bitmap.Config.RGB_565; // ultra-fast, half memory, lossless for dark neon frames
+            return BitmapFactory.decodeStream(in, null, opts);
+        } catch (Throwable ignored) {
+            return null;
+        } finally {
+            if (in != null) {
+                try { in.close(); } catch (Throwable ignored) {}
+            }
         }
     }
 
     public void setGlowProgress(float p) {
         float clamped = Math.max(0f, Math.min(1f, p));
-        if (Math.abs(clamped - progress) > 0.002f) {
+        if (Math.abs(clamped - progress) > 0.001f) {
             progress = clamped;
             invalidate();
         }
@@ -52,7 +99,16 @@ public final class PokeBallGlowView extends View {
 
     public void setIdlePhase(float phase) {
         idlePhase = phase;
-        if (progress < 0.05f) invalidate();
+        // Keep wallpaper spotless at rest — subtle ambient breathing glow only if desired
+    }
+
+    public void releaseBitmaps() {
+        disposed = true;
+        for (int i = 0; i < FRAME_COUNT; i++) {
+            Bitmap b = frames[i];
+            frames[i] = null;
+            if (b != null && !b.isRecycled()) b.recycle();
+        }
     }
 
     @Override
@@ -61,107 +117,49 @@ public final class PokeBallGlowView extends View {
         int h = getHeight();
         if (w <= 0 || h <= 0) return;
 
-        float d = getResources().getDisplayMetrics().density;
-        // Measured pixel-accurately from emulator screenshot of wall_homescreen_amoled.jpg
-        float cx = w * 0.50f;
-        float cy = h * 0.491f;
-        float ballR = w * 0.308f;
-
-        float breath = (float) (0.5 + 0.5 * Math.sin(idlePhase));
         float p = progress;
-
-        // 1. Ambient atmospheric crimson darkening + glow bed rising smoothly with swipe progress
-        float bgDim = p * 0.72f;
-        if (bgDim > 0.005f) {
-            paint.setShader(null);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(argb(bgDim, 0x09, 0x07, 0x0D));
-            c.drawRect(0, 0, w, h, paint);
+        if (p <= 0.003f) {
+            // Pure native 1440x3120 wallpaper at rest!
+            return;
         }
 
-        // 2. Massive outer radial crimson-orange energy bloom
-        float outerAlpha = 0.10f * breath + p * 0.68f;
-        float outerR = ballR * (1.15f + p * 2.15f);
-        paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new RadialGradient(
-            cx, cy, outerR,
-            new int[] {
-                argb(Math.min(0.95f, outerAlpha * 0.95f), 0xFF, 0xB7, 0x03),
-                argb(Math.min(0.85f, outerAlpha * 0.80f), 0xFF, 0x47, 0x1A),
-                argb(Math.min(0.55f, outerAlpha * 0.45f), 0xB8, 0x15, 0x20),
-                0x00000000
-            },
-            new float[] { 0f, 0.28f, 0.58f, 1f },
-            Shader.TileMode.CLAMP
-        ));
-        c.drawCircle(cx, cy, outerR, paint);
-        paint.setShader(null);
+        // Smooth crossfade over the very first 6% so transition from wall_homescreen_amoled.jpg is seamless
+        float alpha01 = Math.min(1f, p / 0.06f);
+        float animPos = Math.max(0f, Math.min(1f, (p - 0.02f) / 0.98f));
+        int idx = Math.round(animPos * (FRAME_COUNT - 1));
+        if (idx < 0) idx = 0;
+        if (idx >= FRAME_COUNT) idx = FRAME_COUNT - 1;
 
-        // Hide horizontal seam when idle so wallpaper looks pure; ignite softly as user swipes up!
-        if (p > 0.01f) {
-            float barAlpha = Math.min(1f, p * 1.4f) * 0.90f;
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth((4f + p * 10f) * d);
-            paint.setColor(argb(barAlpha * 0.55f, 0xFF, 0x55, 0x18));
-            c.drawLine(cx - ballR * 0.98f, cy, cx + ballR * 0.98f, cy, paint);
-            paint.setStrokeWidth((1.5f + p * 3.5f) * d);
-            paint.setColor(argb(barAlpha, 0xFF, 0xD8, 0x66));
-            c.drawLine(cx - ballR * 0.96f, cy, cx + ballR * 0.96f, cy, paint);
-        }
-
-        // 4. Expanding outer Poké Ball halo rings
-        paint.setStrokeWidth((2.0f + p * 6.0f) * d);
-        paint.setColor(argb(0.14f * breath + p * 0.82f, 0xFF, 0x6B, 0x1A));
-        c.drawCircle(cx, cy, ballR * (1.0f + p * 0.14f), paint);
-
-        paint.setStrokeWidth((1.2f + p * 2.5f) * d);
-        paint.setColor(argb(p * 0.90f, 0xFF, 0xD0, 0x36));
-        c.drawCircle(cx, cy, ballR * (1.0f + p * 0.02f), paint);
-
-        if (p > 0.25f) {
-            float wave = (p - 0.25f) / 0.75f;
-            paint.setStrokeWidth((1.5f + (1f - wave) * 3f) * d);
-            paint.setColor(argb((1f - wave) * 0.65f, 0xFF, 0xD8, 0x7A));
-            c.drawCircle(cx, cy, ballR * (1.0f + wave * 0.95f), paint);
-        }
-
-        // 5. Center Poké Ball Core Button Ignition Flare
-        float coreR = ballR * (0.20f + p * 0.24f);
-        float coreAlpha = 0.18f * breath + p * 0.82f;
-        paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new RadialGradient(
-            cx, cy, coreR,
-            new int[] {
-                argb(Math.min(1f, coreAlpha), 0xFF, 0xFA, 0xDD),
-                argb(Math.min(0.95f, coreAlpha * 0.88f), 0xFF, 0xB7, 0x03),
-                argb(Math.min(0.50f, coreAlpha * 0.45f), 0xE6, 0x39, 0x46),
-                0x00000000
-            },
-            new float[] { 0f, 0.35f, 0.70f, 1f },
-            Shader.TileMode.CLAMP
-        ));
-        c.drawCircle(cx, cy, coreR, paint);
-        paint.setShader(null);
-
-        // 6. Rising FireRed Ember Particles driven by swipe progress
-        if (p > 0.06f) {
-            paint.setStyle(Paint.Style.FILL);
-            for (int i = 0; i < EMBER_COUNT; i++) {
-                float ex = emberX[i] * w;
-                float travel = p * emberSpeed[i] * 0.55f;
-                float ey = (0.88f - ((emberSeedY[i] * 0.55f + travel) % 0.82f)) * h;
-                float eAlpha = p * (0.35f + 0.55f * (1f - (ey / h)));
-                int col = (i % 3 == 0)
-                    ? argb(eAlpha, 0xFF, 0xE0, 0x72)
-                    : argb(eAlpha, 0xFF, 0x6B, 0x1A);
-                paint.setColor(col);
-                c.drawCircle(ex, ey, emberSize[i] * d * (0.65f + p * 0.65f), paint);
+        Bitmap bmp = frames[idx];
+        // Fallback to nearest loaded frame if preload is still finishing first milliseconds
+        if (bmp == null || bmp.isRecycled()) {
+            for (int d = 1; d < FRAME_COUNT; d++) {
+                if (idx - d >= 0 && frames[idx - d] != null && !frames[idx - d].isRecycled()) {
+                    bmp = frames[idx - d];
+                    break;
+                }
+                if (idx + d < FRAME_COUNT && frames[idx + d] != null && !frames[idx + d].isRecycled()) {
+                    bmp = frames[idx + d];
+                    break;
+                }
             }
         }
-    }
+        if (bmp == null || bmp.isRecycled()) return;
 
-    private static int argb(float alpha01, int r, int g, int b) {
-        int a = Math.max(0, Math.min(255, Math.round(alpha01 * 255f)));
-        return (a << 24) | (r << 16) | (g << 8) | b;
+        // Draw exact CENTER_CROP full-bleed across any phone aspect ratio (S24 Ultra 1440x3120 / API 35 1344x2992)
+        int bw = bmp.getWidth();
+        int bh = bmp.getHeight();
+        float scale = Math.max((float) w / bw, (float) h / bh);
+        float drawW = bw * scale;
+        float drawH = bh * scale;
+        float left = (w - drawW) * 0.5f;
+        float top = (h - drawH) * 0.5f;
+
+        srcRect.set(0, 0, bw, bh);
+        dstRect.set(left, top, left + drawW, top + drawH);
+
+        paint.setAlpha(Math.round(alpha01 * 255f));
+        c.drawBitmap(bmp, srcRect, dstRect, paint);
+        paint.setAlpha(255);
     }
 }

@@ -287,7 +287,7 @@ public class FireRedHomeActivity extends Activity {
         // 4. Vertical App List Drawer + Right-Side Rotating Poké Ball & Dynamic Evolution Runner
         final LinearLayout drawer = new LinearLayout(this);
         drawer.setOrientation(LinearLayout.VERTICAL);
-        drawer.setBackgroundColor(0xEE0B111B);
+        drawer.setBackgroundColor(0xD808101A); // lets the neon Poké Ball glow subtly behind the list!
         drawer.setVisibility(View.INVISIBLE);
         drawer.setAlpha(0f);
         drawer.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
@@ -485,7 +485,7 @@ public class FireRedHomeActivity extends Activity {
                         velocityTracker = null;
                     }
                     isDraggingSwipe = false;
-                    boolean shouldOpen = (drawerProgress >= 0.30f) || (yVel > 900f);
+                    boolean shouldOpen = (drawerProgress >= 0.22f) || (yVel > 800f);
                     animateDrawerTo(shouldOpen ? 1f : 0f);
                     return true;
                 }
@@ -498,20 +498,29 @@ public class FireRedHomeActivity extends Activity {
         return super.dispatchTouchEvent(ev);
     }
 
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (glowView != null) glowView.releaseBitmaps();
+    }
+
     private void applyDrawerProgress(float p) {
         drawerProgress = Math.max(0f, Math.min(1f, p));
         if (glowView != null) glowView.setGlowProgress(drawerProgress);
 
+        // Fade out Home clock/date/dock cleanly right as the cyan silk ribbon starts rising
         if (homeChrome != null) {
-            homeChrome.setAlpha(Math.max(0f, 1f - drawerProgress * 1.45f));
-            homeChrome.setTranslationY(-drawerProgress * dp(56));
+            homeChrome.setAlpha(Math.max(0f, 1f - drawerProgress * 4.2f));
+            homeChrome.setTranslationY(-drawerProgress * dp(44));
+            homeChrome.setVisibility(drawerProgress > 0.28f ? View.INVISIBLE : View.VISIBLE);
         }
 
+        // Let the epic neon Poké Ball bloom breathe before the App List Drawer smoothly glides in
         if (drawerLayer != null) {
-            float reveal = Math.max(0f, (drawerProgress - 0.32f) / 0.68f);
-            drawerLayer.setVisibility(drawerProgress > 0.30f ? View.VISIBLE : View.INVISIBLE);
+            float reveal = Math.max(0f, (drawerProgress - 0.60f) / 0.40f);
+            drawerLayer.setVisibility(drawerProgress > 0.58f ? View.VISIBLE : View.INVISIBLE);
             drawerLayer.setAlpha(reveal);
-            drawerLayer.setTranslationY((1f - reveal) * dp(64));
+            drawerLayer.setTranslationY((1f - reveal) * dp(56));
         }
     }
 
@@ -519,8 +528,10 @@ public class FireRedHomeActivity extends Activity {
         if (snapAnim != null) snapAnim.cancel();
         final float start = drawerProgress;
         snapAnim = ValueAnimator.ofFloat(start, target);
-        snapAnim.setDuration(Math.max(160L, Math.round(Math.abs(target - start) * 340f)));
-        snapAnim.setInterpolator(new DecelerateInterpolator(2.0f));
+        // Smooth cinematic playback duration so all 48 neon ribbon & plasma frames shine!
+        long dur = target > start ? 720L : 540L;
+        snapAnim.setDuration(Math.max(200L, Math.round(Math.abs(target - start) * dur)));
+        snapAnim.setInterpolator(new DecelerateInterpolator(1.35f));
         snapAnim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override
             public void onAnimationUpdate(ValueAnimator animation) {

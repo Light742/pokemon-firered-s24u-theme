@@ -1,8 +1,8 @@
 {
-    "versionCode":  17,
-    "versionName":  "4.9-DexOS-Launcher",
+    "versionCode":  18,
+    "versionName":  "5.0-DexOS-Neon",
     "apkUrl":  "https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest/download/Pokemon_FireRed_S24Ultra_AllInOne.apk",
-    "releaseNotes":  "- FIXED ANDROID 15 LAUNCHER CRASH: Added required RECEIVER_EXPORTED / RECEIVER_NOT_EXPORTED flags on dynamic BroadcastReceivers in FireRedHomeActivity \u0026 Battery services (fixes \u0027app has a bug\u0027 crash on Galaxy S24 Ultra One UI 7)\n- VERIFIED LIVE ON ANDROID 15 (API 35) EMULATOR: Tested Theme Setup, Pokeball swipe-up glow, Vertical App List, Dynamic Evolution runner wheel (Charmander -\u003e Charmeleon -\u003e Charizard), Charizard Archive \u0026 151 FireRed Pokedex",
+    "releaseNotes":  "- NEW CINEMATIC NEON POKE BALL VIDEO TRANSITION: Uses your custom reference video trimmed cleanly (zero baked clock/dock frames!) as a buttery 48-frame bidirectional scrubber (pba_00..47.jpg, only +719 KB!)\n- Swipe UP plays forward (silk ribbon sweep -\u003e neon rim trace -\u003e god-rays -\u003e pulsing plasma core!)\n- Swipe DOWN / Close plays smoothly IN REVERSE right back to the crisp FireRed wallpaper\n- CHARMELEON SPRINT CYCLE FIXED: Replaced the duplicate frame with a distinct 4-pose animation arc (Contact A -\u003e High-Knee Leap -\u003e Wide-Arm Reach -\u003e Roaring Drive) with clean dark-background alpha\n- Verified live with zero crashes on Android 15 (API 35) emulator!",
     "mandatory":  false,
-    "sha256":  "77d2d152835ced137a932778eae970a4854e37c767620c553eb79cfd828fe480"
+    "sha256":  "fcc116fa98b9c724eeab078bf438105879b3d980b2f65dcb9b1823c59d3f0486"
 }

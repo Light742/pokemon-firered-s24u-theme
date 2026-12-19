@@ -2,9 +2,9 @@
 
 All-in-one Pokémon FireRed & Gen 1 Kanto customization suite built specifically for the **Samsung Galaxy S24 Ultra** (QHD+ `1440 × 3120`, One UI 6.1 / One UI 7, Android 15).
 
-## Download Latest All-in-One APK (`v4.9-DexOS-Launcher` • Build #17)
+## Download Latest All-in-One APK (`v5.0-DexOS-Neon` • Build #18)
 
-- **Latest Release Page:** [v4.9-DexOS-Launcher (Build #17)](https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest)
+- **Latest Release Page:** [v5.0-DexOS-Neon (Build #18)](https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest)
 - **Direct Latest APK:** [Download `Pokemon_FireRed_S24Ultra_AllInOne.apk`](https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest/download/Pokemon_FireRed_S24Ultra_AllInOne.apk)
 - **Live OTA Update Feed:** [`update.json`](https://raw.githubusercontent.com/Light742/pokemon-firered-s24u-theme/main/update.json)
 
@@ -27,10 +27,10 @@ All-in-one Pokémon FireRed & Gen 1 Kanto customization suite built specifically
    - **04 `⚡ PARTY` (6-Slot VIP Speed-Dial):** Pin 6 real S24 favorite contacts paired with Gen 1 partner icons for instant 1-tap Call, Chat, or Edit.
    - **05 `📕 POKÉDEX` (Exclusive Pokémon FireRed Pokédex):** Complete Kanto `#001–#151` Pokémon FireRed database with **real official HD artwork for every single Pokémon**, **authentic GBA FireRed/LeafGreen pixel sprites**, FireRed descriptions, **`🔥 FR EXCLUSIVE`** filter, habitats, live 6-stat bars, catch locations, and 1-tap **Share to DEX Chat**!
    - **06 `TRAINER ID` & `DEX CONTACTS`:** Editable Trainer Name, real SMS stats (Received / Sent / Chats / Carrier), **Dual-SIM Outgoing SIM Picker**, **Auto SMS Signature**, Default SMS App, and OTA Update checker.
-6. **NEW Built-In `FireRed Home` Launcher (`v4.8` — Optional & Reversible!):**
-   - **Glowing Poké Ball Swipe-Up Transition:** Real-time radial crimson-amber-gold energy bloom + glowing equator bar + rising fire embers synced 1:1 to your swipe-up drag.
-   - **Vertical App List + Rotating Poké Ball Wheel:** All installed S24 apps (auto-themed with all 24 custom FireRed icons!) paired with a spinning 3D FireRed Poké Ball wheel & A–Z scrubber.
-   - **Dynamic Evolution Runner (`Option C`):** Runs clockwise/counterclockwise on top of the Poké Ball based on scroll direction — **Charmander** (idle/slow) → **Charmeleon** (medium) → **Charizard** (fast fling)!
+6. **Built-In `FireRed Home` Launcher (`v5.0-DexOS-Neon` — Optional & Reversible!):**
+   - **Cinematic Neon-Cyan Poké Ball Video Swipe Transition:** Custom 48-frame reference-video scrubber (`pba_00..47.jpg`, trimmed cleanly with zero baked clock/dock frames, only `+719 KB`) — swipe UP plays forward (silk ribbon sweep → neon rim trace → god-rays → pulsing plasma core!), swipe DOWN/Back plays smoothly **in reverse** back to the crisp FireRed wallpaper!
+   - **Vertical App List + Rotating Poké Ball Wheel:** All installed S24 apps (auto-themed with all 24 custom FireRed icons!) paired with a spinning 3D FireRed Poké Ball wheel & A–Z scrubber over a translucent neon scrim.
+   - **Dynamic Evolution Runner (`Option C`) — Upgraded Charmeleon Cycle:** Runs clockwise/counterclockwise on top of the Poké Ball based on scroll direction — **Charmander** (idle/slow) → **Charmeleon** (medium, upgraded 4 distinct poses: Contact A → High-Knee Leap → Wide-Arm Reach → Roaring Drive) → **Charizard** (fast fling)!
 7. **Built-In Over-The-Air Auto-Updater:** Checks `update.json` automatically, verifies SHA-256 integrity, and updates seamlessly in place.
 
 ---
