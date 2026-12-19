@@ -1,8 +1,8 @@
 {
-    "versionCode":  16,
-    "versionName":  "4.8-DexOS-Launcher",
+    "versionCode":  17,
+    "versionName":  "4.9-DexOS-Launcher",
     "apkUrl":  "https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest/download/Pokemon_FireRed_S24Ultra_AllInOne.apk",
-    "releaseNotes":  "- NEW BUILT-IN FIRERED HOME LAUNCHER (Optional, reversible back to One UI Home anytime!):\n- GLOWING POKE BALL SWIPE-UP TRANSITION: Progressive crimson-amber-gold energy bloom + equator glow + rising fire embers synced 1:1 to your swipe-up gesture\n- VERTICAL APP LIST + ROTATING POKE BALL WHEEL: All installed S24 apps (auto-themed w/ 24 custom FireRed icons!) paired w/ a spinning 3D FireRed Poke Ball dial \u0026 A-Z scrubber\n- OPTION C DYNAMIC EVOLUTION RUNNER: Runs clockwise/counterclockwise on top of the Poke Ball (Charmander idle/slow -\u003e Charmeleon medium -\u003e Charizard fast fling!)",
+    "releaseNotes":  "- FIXED ANDROID 15 LAUNCHER CRASH: Added required RECEIVER_EXPORTED / RECEIVER_NOT_EXPORTED flags on dynamic BroadcastReceivers in FireRedHomeActivity \u0026 Battery services (fixes \u0027app has a bug\u0027 crash on Galaxy S24 Ultra One UI 7)\n- VERIFIED LIVE ON ANDROID 15 (API 35) EMULATOR: Tested Theme Setup, Pokeball swipe-up glow, Vertical App List, Dynamic Evolution runner wheel (Charmander -\u003e Charmeleon -\u003e Charizard), Charizard Archive \u0026 151 FireRed Pokedex",
     "mandatory":  false,
-    "sha256":  "7b50247da2c1afa4946ba0d97dde56377314560c2296e556226482e76602913a"
+    "sha256":  "77d2d152835ced137a932778eae970a4854e37c767620c553eb79cfd828fe480"
 }

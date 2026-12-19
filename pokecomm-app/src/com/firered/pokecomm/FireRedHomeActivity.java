@@ -12,6 +12,7 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -135,12 +136,21 @@ public class FireRedHomeActivity extends Activity {
     protected void onResume() {
         super.onResume();
         updateClock();
-        registerReceiver(timeReceiver, new IntentFilter(Intent.ACTION_TIME_TICK));
-        IntentFilter pf = new IntentFilter();
-        pf.addAction(Intent.ACTION_PACKAGE_ADDED);
-        pf.addAction(Intent.ACTION_PACKAGE_REMOVED);
-        pf.addDataScheme("package");
-        registerReceiver(pkgReceiver, pf);
+        try {
+            IntentFilter tf = new IntentFilter(Intent.ACTION_TIME_TICK);
+            IntentFilter pf = new IntentFilter();
+            pf.addAction(Intent.ACTION_PACKAGE_ADDED);
+            pf.addAction(Intent.ACTION_PACKAGE_REMOVED);
+            pf.addDataScheme("package");
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(timeReceiver, tf, Context.RECEIVER_NOT_EXPORTED);
+                registerReceiver(pkgReceiver, pf, Context.RECEIVER_EXPORTED);
+            } else {
+                registerReceiver(timeReceiver, tf);
+                registerReceiver(pkgReceiver, pf);
+            }
+        } catch (Throwable ignored) {
+        }
         handler.post(idlePulseLoop);
         if (scrollWheel != null) scrollWheel.startLoop();
     }
@@ -187,6 +197,7 @@ public class FireRedHomeActivity extends Activity {
         // 3. Home Screen Chrome (Minimal FireRed Clock + Date + Swipe Hint + 4-Icon Dock)
         final LinearLayout homeCol = new LinearLayout(this);
         homeCol.setOrientation(LinearLayout.VERTICAL);
+        // Also center dock content nicely and stop soft keyboard from popping unexpectedly
         homeCol.setGravity(Gravity.CENTER_HORIZONTAL);
         homeCol.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
@@ -205,15 +216,19 @@ public class FireRedHomeActivity extends Activity {
         clockTv.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
         clockTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 62f);
         clockTv.setTextColor(0xFFFFF6E5);
+        clockTv.setGravity(Gravity.CENTER_HORIZONTAL);
         clockTv.setShadowLayer(12f, 0f, 3f, 0xCC9E1B20);
-        homeCol.addView(clockTv);
+        homeCol.addView(clockTv, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         dateTv = new TextView(this);
         dateTv.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         dateTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         dateTv.setLetterSpacing(0.14f);
+        dateTv.setGravity(Gravity.CENTER_HORIZONTAL);
         dateTv.setTextColor(0xFFFFB703);
-        homeCol.addView(dateTv);
+        homeCol.addView(dateTv, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // Open space showcasing the glowing embossed Poké Ball wallpaper!
         homeCol.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
@@ -225,11 +240,13 @@ public class FireRedHomeActivity extends Activity {
         hintTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
         hintTv.setLetterSpacing(0.10f);
         hintTv.setTextColor(0xCCFFD878);
+        hintTv.setGravity(Gravity.CENTER_HORIZONTAL);
         hintTv.setPadding(0, 0, 0, dp(16));
         hintTv.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { animateDrawerTo(1f); }
         });
-        homeCol.addView(hintTv);
+        homeCol.addView(hintTv, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // Clean 4-Icon FireRed Dock (Phone, Pokédex Messenger, Camera, Contacts)
         LinearLayout dock = new LinearLayout(this);
@@ -524,7 +541,7 @@ public class FireRedHomeActivity extends Activity {
             clockTv.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(now));
         }
         if (dateTv != null) {
-            dateTv.setText(new SimpleDateFormat("EEE  •  MMM d  •  KANTO", Locale.US).format(now).toUpperCase(Locale.US));
+            dateTv.setText(new SimpleDateFormat("EEE  •  MMM d", Locale.US).format(now).toUpperCase(Locale.US) + "  •  KANTO");
         }
     }
 

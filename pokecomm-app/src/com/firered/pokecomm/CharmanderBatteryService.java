@@ -97,7 +97,11 @@ public class CharmanderBatteryService extends Service {
 
         if (!receiverRegistered) {
             IntentFilter f = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
-            registerReceiver(batteryReceiver, f);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(batteryReceiver, f, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(batteryReceiver, f);
+            }
             receiverRegistered = true;
         }
         return START_STICKY;

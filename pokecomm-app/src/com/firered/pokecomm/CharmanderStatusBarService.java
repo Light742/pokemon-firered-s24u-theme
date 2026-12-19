@@ -164,7 +164,12 @@ public class CharmanderStatusBarService extends AccessibilityService {
 
     private void registerReceivers() {
         if (receiversRegistered) return;
-        registerReceiver(batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        IntentFilter bf = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(batteryReceiver, bf, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(batteryReceiver, bf);
+        }
         IntentFilter tf = new IntentFilter(ACTION_UPDATE_OVERLAY);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(tuningReceiver, tf, Context.RECEIVER_NOT_EXPORTED);

@@ -62,10 +62,10 @@ public final class PokeBallGlowView extends View {
         if (w <= 0 || h <= 0) return;
 
         float d = getResources().getDisplayMetrics().density;
-        // Measured directly from wall_homescreen_amoled.jpg (1440 x 3120): center=(0.50, 0.503), R=0.302*W
+        // Measured pixel-accurately from emulator screenshot of wall_homescreen_amoled.jpg
         float cx = w * 0.50f;
-        float cy = h * 0.503f;
-        float ballR = w * 0.302f;
+        float cy = h * 0.491f;
+        float ballR = w * 0.308f;
 
         float breath = (float) (0.5 + 0.5 * Math.sin(idlePhase));
         float p = progress;
@@ -97,15 +97,17 @@ public final class PokeBallGlowView extends View {
         c.drawCircle(cx, cy, outerR, paint);
         paint.setShader(null);
 
-        // 3. Glowing embossed equator bar (wakes up dramatically as you swipe up!)
-        float barAlpha = 0.08f * breath + Math.min(1f, p * 1.4f) * 0.88f;
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth((4f + p * 10f) * d);
-        paint.setColor(argb(barAlpha * 0.55f, 0xFF, 0x55, 0x18));
-        c.drawLine(cx - ballR * 0.98f, cy, cx + ballR * 0.98f, cy, paint);
-        paint.setStrokeWidth((1.5f + p * 3.5f) * d);
-        paint.setColor(argb(barAlpha, 0xFF, 0xD8, 0x66));
-        c.drawLine(cx - ballR * 0.96f, cy, cx + ballR * 0.96f, cy, paint);
+        // Hide horizontal seam when idle so wallpaper looks pure; ignite softly as user swipes up!
+        if (p > 0.01f) {
+            float barAlpha = Math.min(1f, p * 1.4f) * 0.90f;
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth((4f + p * 10f) * d);
+            paint.setColor(argb(barAlpha * 0.55f, 0xFF, 0x55, 0x18));
+            c.drawLine(cx - ballR * 0.98f, cy, cx + ballR * 0.98f, cy, paint);
+            paint.setStrokeWidth((1.5f + p * 3.5f) * d);
+            paint.setColor(argb(barAlpha, 0xFF, 0xD8, 0x66));
+            c.drawLine(cx - ballR * 0.96f, cy, cx + ballR * 0.96f, cy, paint);
+        }
 
         // 4. Expanding outer Poké Ball halo rings
         paint.setStrokeWidth((2.0f + p * 6.0f) * d);
