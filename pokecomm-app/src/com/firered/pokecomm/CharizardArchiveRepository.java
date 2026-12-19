@@ -131,92 +131,102 @@ public final class CharizardArchiveRepository {
 
         cardCache.add(card("1996 / 1999", "CHARIZARD (BASE SET HOLO)", "Base Set #4/102 • Original WotC / Media Factory",
             "HOLO RARE • GRAIL", "120 HP • Energy Burn / Fire Spin (100)", "Mitsuhiro Arita",
-            0xFFFFB703, R.drawable.zard_card_1999,
+            0xFFFFB703, R.drawable.tcg_01_base1_4,
             "Made in October 1996 (Japan) and January 1999 (English). The most legendary trading card in history — featuring sparkling cosmos/starlight foil behind Arita's roaring Charizard. 1st Edition Shadowless PSA 10 copies have sold for over $400,000."));
 
         cardCache.add(card("2000", "DARK CHARIZARD", "Team Rocket #4/82 • Wizards of the Coast",
             "HOLO RARE", "80 HP • Nail Flick / Continuous Fireball", "Ken Sugimori",
-            0xFFE63946, R.drawable.zard_card_1999,
+            0xFFE63946, R.drawable.tcg_02_base5_4,
             "Released April 2000 in the Team Rocket expansion. The first villainous 'Dark' Charizard card, trading high HP for explosive coin-flip damage under Team Rocket's control."));
 
         cardCache.add(card("2000", "BLAINE'S CHARIZARD", "Gym Challenge #2/132 • Wizards of the Coast",
             "HOLO RARE", "100 HP • Roaring Flames / Flame Jet", "Ken Sugimori",
-            0xFFFF6B1A, R.drawable.zard_card_1999,
+            0xFFFF6B1A, R.drawable.tcg_03_gym2_2,
             "Released October 2000 as Cinnabar Island Gym Leader Blaine's ultimate ace. Famous for a first-print Fighting Energy symbol misprint on Roaring Flames, later corrected in limited late runs."));
 
         cardCache.add(card("2002", "SHINING CHARIZARD", "Neo Destiny #107/105 • Secret Rare",
             "SHINING SECRET", "100 HP • White-Hot Flame (100)", "Hironobu Yoshida",
-            0xFF38D9F5, R.drawable.zard_card_2002,
+            0xFF38D9F5, R.drawable.tcg_04_neo4_107,
             "Made in February 2002 as the final Neo-era treasure. The very first Shiny Charizard ever printed in the TCG, featuring raised metallic silver-black foil etched exclusively onto Charizard's body."));
 
         cardCache.add(card("2002", "CRYSTAL CHARIZARD", "Skyridge #146/144 • e-Card Secret Rare",
-            "CRYSTAL SECRET", "110 HP • Crystal Type / Fireblast", "Kouki Saitou",
-            0xFFB84AE0, R.drawable.zard_card_2002,
+            "CRYSTAL SECRET", "110 HP • Crystal Type / Fireblast / Dragon Tail", "Kouki Saitou",
+            0xFFB84AE0, R.drawable.tcg_05_ecard3_146,
             "Released in 2002–2003 in Wizards of the Coast's final expansion, Skyridge. Its Crystal Type Poké-Body let it shift into Fire, Lightning, or Fighting type — making it one of the scarcest English Charizards ever made."));
 
         cardCache.add(card("2004", "CHARIZARD ex (FIRERED & LEAFGREEN)", "EX FireRed & LeafGreen #105/112",
-            "ULTRA RARE ex", "160 HP • Energy Burn / Burn Down (200)", "Ryo Ueda",
-            0xFFE63946, R.drawable.zard_card_2004,
-            "Made in August 2004 directly alongside Pokémon FireRed for Game Boy Advance! Boasted a then-record 160 HP and massive 200-damage Burn Down attack with blazing 3D silver-bordered holo artwork."));
+            "ULTRA RARE ex", "160 HP • Energy Flame / Slash / Burn Down (200)", "Mitsuhiro Arita",
+            0xFFE63946, R.drawable.tcg_06_ex6_105,
+            "Made in August 2004 directly alongside Pokémon FireRed for Game Boy Advance! Boasted a then-record 160 HP and massive 200-damage Burn Down attack with blazing silver-bordered holo artwork."));
 
         cardCache.add(card("2006", "CHARIZARD ★ GOLD STAR (DELTA)", "EX Dragon Frontiers #100/101",
             "GOLD STAR GRAIL", "90 HP • Rotating Claws / Dark Swirl (150)", "Masakazu Fukuda",
-            0xFFFFD036, R.drawable.zard_card_2002,
+            0xFFFFD036, R.drawable.tcg_07_ex15_100,
             "Released November 2006 as a Darkness-type Delta Species Shiny Charizard! Pulled roughly 1 in every 72 packs, its jet-black lightning art makes it one of the highest-value modern-vintage grails."));
 
         cardCache.add(card("2009", "CHARIZARD G LV.X", "Platinum: Supreme Victors #143/147",
             "LV.X ULTRA RARE", "120 HP • Call for Power / Malevolent Fire (150)", "Wataru Kawahara",
-            0xFFFF6B1A, R.drawable.zard_card_2004,
+            0xFFFF6B1A, R.drawable.tcg_08_pl3_143,
             "Made in August 2009 during the Diamond & Pearl / Platinum era. Showcased Charizard bursting dynamically past the silver metallic card frame as Team Galactic's powerhouse."));
 
         cardCache.add(card("2012", "SHINY CHARIZARD (SECRET RARE)", "Black & White: Plasma Storm #136/135",
-            "GOLD SECRET RARE", "160 HP • Split Bomb / Scorching Earth (150)", "Ayaka Yoshida",
-            0xFFFFD036, R.drawable.zard_evo_shiny,
-            "Released February 2013 (JP Dec 2012). Featured textured gold borders and a gleaming jet-black Shiny Charizard surging upward through dark volcanic smoke."));
+            "GOLD SECRET RARE", "160 HP • Split Bomb / Scorching Fire (150)", "Ayaka Yoshida",
+            0xFFFFD036, R.drawable.tcg_09_bw8_136,
+            "Released February 2013 (JP Dec 2012). Featured textured gold borders and a gleaming jet-black Shiny Charizard surging upward through fiery smoke."));
 
-        cardCache.add(card("2014", "M CHARIZARD-EX (MEGA X & Y)", "XY Flashfire #69/106 & #108/106 Secret",
-            "MEGA SECRET RARE", "230 HP • Wild Blaze (300) / Crimson Dive (300)", "5ban Graphics",
-            0xFF38D9F5, R.drawable.zard_evo_mega_x,
-            "Made in May 2014 celebrating Mega Evolution! Introduced both Dragon-type Mega Charizard X (blue flames) and Fire-type Mega Charizard Y with bold Japanese/English katakana attack text across the art."));
+        cardCache.add(card("2014", "M CHARIZARD-EX (MEGA X)", "XY Flashfire #69/106 • Dragon Type",
+            "MEGA ULTRA RARE", "230 HP • Wild Blaze (300)", "5ban Graphics",
+            0xFF38D9F5, R.drawable.tcg_10_xy2_69,
+            "Made in May 2014 celebrating Mega Evolution! Debuted Dragon-type Mega Charizard X unleashing 300-damage Wild Blaze with bold Japanese katakana attack art across the card."));
+
+        cardCache.add(card("2014", "M CHARIZARD-EX (MEGA Y)", "XY Flashfire #13/106 • Fire Type",
+            "MEGA ULTRA RARE", "220 HP • Crimson Dive (300)", "5ban Graphics",
+            0xFFFF6B1A, R.drawable.tcg_10y_xy2_13,
+            "Made in May 2014 alongside Mega X. Showcases Fire-type Mega Charizard Y plunging forward in flames with its blazing 300-damage Crimson Dive attack."));
+
+        cardCache.add(card("2014", "M CHARIZARD-EX X (SECRET RARE)", "XY Flashfire #108/106 • Gold Border",
+            "MEGA SECRET RARE", "230 HP • Wild Blaze (300)", "5ban Graphics",
+            0xFFFFD036, R.drawable.tcg_10b_xy2_108,
+            "The ultra-rare gold-framed Secret Rare chase card of XY Flashfire (#108/106), gleaming with metallic gold borders and blue flames."));
 
         cardCache.add(card("2016", "CHARIZARD HOLO (XY EVOLUTIONS)", "XY Evolutions #11/108 • 20th Anniversary",
             "HOLO RARE", "150 HP • Energy Burn / Fire Spin (200)", "Mitsuhiro Arita",
-            0xFFFFB703, R.drawable.zard_card_1999,
+            0xFFFFB703, R.drawable.tcg_11_xy12_11,
             "Made in November 2016 for Pokémon's 20th Anniversary. Faithfully recreated the iconic 1999 Base Set frame and artwork while scaling HP and damage for modern gameplay."));
 
         cardCache.add(card("2019", "SHINY CHARIZARD-GX (HIDDEN FATES)", "Hidden Fates Shiny Vault #SV49/SV94",
-            "SHINY FULL ART", "250 HP • Crimson Storm (300) / Raging Out-GX", "5ban Graphics",
-            0xFFE63946, R.drawable.zard_evo_shiny,
+            "SHINY FULL ART", "250 HP • Wing Attack / Crimson Storm (300) / Raging Out-GX", "5ban Graphics",
+            0xFFE63946, R.drawable.tcg_12_sma_sv49,
             "Released August 2019 in Hidden Fates. This etched black-and-silver Shiny Charizard-GX became the defining chase card of the late Sun & Moon era."));
 
-        cardCache.add(card("2020", "CHARIZARD VMAX (DARKNESS ABLAZE / SHINING FATES)", "Darkness Ablaze #020 & Shining Fates #SV107",
-            "VMAX / SHINY VMAX", "330 HP • Claw Slash (100) / G-Max Wildfire (300)", "aky CG Works",
-            0xFFFF6B1A, R.drawable.zard_evo_gmax,
-            "Made in August 2020 (and Rainbow/Shiny versions in 2020–2021). Brought Gigantamax Charizard to the TCG with an enormous 330 HP and blazing full-bleed textured etching."));
+        cardCache.add(card("2020", "CHARIZARD VMAX (DARKNESS ABLAZE)", "Sword & Shield: Darkness Ablaze #20/189",
+            "VMAX ULTRA RARE", "330 HP • Claw Slash (100) / G-Max Wildfire (300)", "aky CG Works",
+            0xFFFF6B1A, R.drawable.tcg_13_swsh3_20,
+            "Made in August 2020. Brought Gigantamax Charizard to the TCG with an enormous 330 HP and blazing full-bleed textured etching."));
 
         cardCache.add(card("2021", "CELEBRATIONS CLASSIC CHARIZARD", "Celebrations Classic Collection #4/102",
             "25TH ANNIVERSARY", "120 HP • Energy Burn / Fire Spin (100)", "Mitsuhiro Arita",
-            0xFFFFD036, R.drawable.zard_card_1999,
+            0xFFFFD036, R.drawable.tcg_14_cel25c_4,
             "Made in October 2021 for Pokémon's 25th Anniversary. Combines the exact 1999 Base Set stats and Arita artwork with modern confetti-holo texture and the golden 25th Pikachu stamp."));
 
         cardCache.add(card("2022", "CHARIZARD V (ALTERNATE ART)", "Sword & Shield: Brilliant Stars #154/172",
             "ALT ART ULTRA", "220 HP • Incinerate (90) / Heat Blast (180)", "Ryota Murayama",
-            0xFFE63946, R.drawable.zard_card_2004,
+            0xFFE63946, R.drawable.tcg_15_swsh9_154,
             "Made in February 2022. Universally praised as one of the greatest modern artworks — depicting an intense mid-air clash between Charizard and Venusaur in a glowing forest clearing."));
 
         cardCache.add(card("2023", "CHARIZARD ex (OBSIDIAN FLAMES TERA)", "Obsidian Flames #223/197 • Special Illustration",
             "TERA DARK SIR", "330 HP • Infernal Reign / Burning Darkness (180+)", "Akira Egawa",
-            0xFFB84AE0, R.drawable.zard_evo_tera,
+            0xFFB84AE0, R.drawable.tcg_16_sv3_223,
             "Released August 2023. Debuted Terastallized Darkness-type Charizard ex — both a top World Championship tournament deck staple and a dazzling crystalline art masterpiece."));
 
         cardCache.add(card("2023", "CHARIZARD ex (POKÉMON 151 SIR)", "Scarlet & Violet — 151 #199/165",
             "SPECIAL ILLUS. RARE", "330 HP • Brave Wing / Explosive Vortex (330)", "miki kudo",
-            0xFFFF9F1C, R.drawable.zard_card_2023,
+            0xFFFF9F1C, R.drawable.tcg_17_sv3pt5_199,
             "Released September 2023 celebrating the original 151 Kanto Pokédex! Features a breathtaking sunset canyon painting where Charmander and Charmeleon climb the cliffs before Charizard takes flight."));
 
         cardCache.add(card("2024", "SHINY TERA CHARIZARD ex SIR", "Scarlet & Violet: Paldean Fates #234/091",
             "SHINY TERA SIR", "330 HP • Infernal Reign / Burning Darkness (180+)", "Akira Egawa",
-            0xFFE63946, R.drawable.zard_evo_shiny,
+            0xFFE63946, R.drawable.tcg_18_sv4pt5_234,
             "Made in January 2024 in Paldean Fates. Unites Shiny Jet-Black Charizard with Terastallized crystal geometry and roaring golden-crimson lightning."));
 
         return cardCache;
@@ -226,48 +236,48 @@ public final class CharizardArchiveRepository {
         if (historyCache != null) return historyCache;
         historyCache = new ArrayList<>();
 
-        historyCache.add(era("1996", "GEN I (JP)", "Pokémon Red & Green", "Game Boy (8-Bit Monochrome)",
-            R.drawable.zard_hist_1996, 0xFF8FB86E,
-            "Charizard's very first appearance, drawn in compact 56×56 monochrome pixel art on the original Game Boy. Stockier body, shorter neck, rounded snout, and blocky low-res back sprite.",
-            "• First-ever cover star of Pokémon Red (Japan)\n• Iconic Fire/Flying final starter blueprint"));
+        historyCache.add(era("1996", "GEN I (JP)", "Pokémon Red & Green / Blue", "Game Boy (8-Bit)",
+            R.drawable.zard_era_1996_rg, 0xFF8FB86E,
+            "Charizard's classic original Game Boy era sprite. Stockier body, fierce flared wings, and iconic Super Game Boy orange-red tint that kicked off Pokémania worldwide.",
+            "• First-ever cover star of Pokémon Red\n• Iconic Fire/Flying final starter blueprint"));
 
-        historyCache.add(era("1998", "GEN I (GLOBAL)", "Pokémon Red, Blue & Yellow", "Game Boy / Super Game Boy",
-            R.drawable.zard_hist_1996, 0xFFE63946,
-            "Redesigned for international Red & Blue with fierce wide-open wings and roaring pose; Pokémon Yellow later refined its anatomy to match the hit TV anime series.",
-            "• Added Super Game Boy orange-red color border\n• Yellow introduced sleeker dragon proportions"));
+        historyCache.add(era("1998", "GEN I (YELLOW)", "Pokémon Yellow: Special Pikachu", "Game Boy / Game Boy Color",
+            R.drawable.zard_era_1998_y, 0xFFE63946,
+            "Completely redrawn for Pokémon Yellow to closely mirror Ken Sugimori's official artwork and the hit TV anime series.",
+            "• Refined dragon snout & wing silhouette\n• Enhanced fiery orange-crimson SGB/GBC palette"));
 
         historyCache.add(era("1999–2000", "GEN II", "Pokémon Gold, Silver & Crystal", "Game Boy Color",
-            R.drawable.zard_hist_1996, 0xFFFFB703,
-            "Full 4-color GBC sprites brought vibrant orange scales and teal inner wings to handheld battles for the first time. Crystal introduced animated entry sprites.",
+            R.drawable.zard_era_1999_gsc, 0xFFFFB703,
+            "Full-color GBC sprites brought vibrant orange scales and deep teal inner wings to handheld battles for the first time. Crystal introduced animated entry sprites.",
             "• First Shiny Charizard (originally Purple w/ dark green wings in Gen II!)\n• First flame animation upon entering battle"));
 
         historyCache.add(era("2004", "GEN III • MASCOT", "Pokémon FireRed & LeafGreen", "Game Boy Advance (16-Bit)",
-            R.drawable.zard_hist_2004, 0xFFFF4D2D,
-            "The golden era of Pokémon FireRed! Crisp 64×64 vibrant crimson-orange sprite with sharp black pixel outlines, dramatic roaring box art, and the permanent redesign of Shiny Charizard into Jet-Black & Crimson.",
+            R.drawable.zard_era_2004_frlg, 0xFFFF4D2D,
+            "The golden era of Pokémon FireRed! Authentic 64×64 GBA battle sprite with sharp outlines, vibrant orange-teal wings, and the permanent redesign of Shiny Charizard into Jet-Black & Crimson.",
             "• Official Pokémon FireRed title screen & box mascot\n• Debuted the iconic Black & Red Shiny Charizard\n• Added Blast Burn ultimate move & FireRed Habitat Dex"));
 
         historyCache.add(era("2006–2009", "GEN IV", "Diamond, Pearl, Platinum & HG/SS", "Nintendo DS",
-            R.drawable.zard_hist_2004, 0xFF38D9F5,
+            R.drawable.zard_era_2006_hgss, 0xFF38D9F5,
             "Expanded 80×80 high-resolution pixel sprites with deeper contrast, sharper wing claws, and overworld following sprites behind the Trainer in HeartGold & SoulSilver.",
             "• First 3D-textured battle stages beneath 2D sprites\n• Red's Lv. 84 Charizard boss battle atop Mt. Silver"));
 
         historyCache.add(era("2010–2012", "GEN V", "Pokémon Black, White & B2/W2", "Nintendo DS",
-            R.drawable.zard_hist_2004, 0xFFFF9F1C,
+            R.drawable.zard_era_2010_bw, 0xFFFF9F1C,
             "Peak of 2D pixel animation — every frame of Charizard's battle sprite continuously breathed, beat its wings, and flickered its blazing tail flame without pausing.",
             "• Continuous 60fps skeletal-pixel sprite animation\n• Dynamic camera zoom during intense fire attacks"));
 
         historyCache.add(era("2013", "GEN VI • 3D & MEGA", "Pokémon X & Y / ORAS", "Nintendo 3DS",
-            R.drawable.zard_hist_2013, 0xFF38D9F5,
+            R.drawable.zard_era_2013_xy, 0xFF38D9F5,
             "Landmark jump to full cel-shaded 3D models with bold ink outlines and perpetual mid-air flying pose. Introduced TWO distinct Mega Evolutions: Mega Charizard X (Black/Blue Dragon) and Mega Charizard Y (Solar Ace).",
             "• First mainline cel-shaded 3D Charizard model\n• Mega Charizard X & Mega Charizard Y debut"));
 
         historyCache.add(era("2016–2018", "GEN VII • HD SWITCH", "Sun, Moon & Let's Go, Pikachu!/Eevee!", "Nintendo 3DS / Switch",
-            R.drawable.zard_hist_2013, 0xFFFFB703,
+            R.drawable.zard_era_2019_home, 0xFFFFB703,
             "Charizard became Alola's Poké Ride Glide mount and returned to Kanto in full 1080p HD on Nintendo Switch in Let's Go, allowing Trainers to fly high above Pallet Town and Viridian City on its back!",
             "• High-definition lighting & smooth Switch shaders\n• Ridable flying Charizard over Kanto's overworld"));
 
         historyCache.add(era("2019", "GEN VIII • GIGANTAMAX", "Pokémon Sword & Shield", "Nintendo Switch",
-            R.drawable.zard_evo_gmax, 0xFFE63946,
+            R.drawable.zard_real_gmax, 0xFFE63946,
             "Crowned as Galar Champion Leon's undefeated partner! Gained the towering Gigantamax form featuring living wings of pure roaring wildfire and glowing molten chest markings.",
             "• Gigantamax Charizard + signature G-Max Wildfire\n• Enhanced fiery particle shaders on stadium battles"));
 

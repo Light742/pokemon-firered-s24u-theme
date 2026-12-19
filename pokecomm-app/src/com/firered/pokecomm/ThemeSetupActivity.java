@@ -134,7 +134,7 @@ public class ThemeSetupActivity extends Activity {
         hTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         hTitle.setTextColor(0xFFFFFFFF);
         TextView hSub = new TextView(this);
-        hSub.setText("ALL-IN-ONE THEME INSTALLER v4.5 • DEX-OS PRO");
+        hSub.setText("ALL-IN-ONE THEME INSTALLER v4.6 • DEX-OS PRO");
         hSub.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         hSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
         hSub.setTextColor(0xFFFFD866);

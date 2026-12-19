@@ -113,20 +113,31 @@ public final class FireRedPokedexRepository {
     }
 
     /**
-     * Maps featured FireRed Pokémon to bespoke bundled HD artwork/sprites when available,
-     * returning 0 for entries that render via our sleek DEX-OS Type Crest emblem.
+     * Real official HD Pokémon artwork (all #001-#151 bundled in assets/pokedex/art/)
+     * and authentic GBA FireRed/LeafGreen battle sprites (assets/pokedex/frlg/).
      */
-    public static int getArtResIdForDexNo(int dexNo) {
-        switch (dexNo) {
-            case 4:   return R.drawable.zard_evo_charmander;
-            case 5:   return R.drawable.zard_evo_charmeleon;
-            case 6:   return R.drawable.zard_evo_charizard;
-            case 7:   return R.drawable.ic_fr_facebook;
-            case 25:  return R.drawable.ic_fr_messenger;
-            case 52:  return R.drawable.ic_fr_gcash;
-            case 65:  return R.drawable.ic_fr_chatgpt;
-            case 151: return R.drawable.ic_fr_gemini;
-            default:  return 0;
+    public static String getOfficialArtAssetPath(int dexNo) {
+        if (dexNo < 1 || dexNo > 151) return null;
+        return String.format(Locale.US, "pokedex/art/dex_%03d.jpg", dexNo);
+    }
+
+    public static String getFrlgSpriteAssetPath(int dexNo) {
+        if (dexNo < 1 || dexNo > 151) return null;
+        return String.format(Locale.US, "pokedex/frlg/fr_%03d.png", dexNo);
+    }
+
+    public static android.graphics.Bitmap loadAssetBitmapSync(Context ctx, String assetPath) {
+        if (TextUtils.isEmpty(assetPath)) return null;
+        java.io.InputStream in = null;
+        try {
+            in = ctx.getAssets().open(assetPath);
+            return android.graphics.BitmapFactory.decodeStream(in);
+        } catch (Throwable ignored) {
+            return null;
+        } finally {
+            if (in != null) {
+                try { in.close(); } catch (Throwable ignored) {}
+            }
         }
     }
 

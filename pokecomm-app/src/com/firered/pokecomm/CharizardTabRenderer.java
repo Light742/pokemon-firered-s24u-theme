@@ -358,8 +358,9 @@ public final class CharizardTabRenderer {
 
                     ImageView thumb = new ImageView(activity);
                     thumb.setImageResource(c.imageResId);
-                    thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                    LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(dp(activity, 88), dp(activity, 114));
+                    thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    thumb.setBackgroundColor(0xFF0E1724);
+                    LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(dp(activity, 94), dp(activity, 132));
                     tLp.rightMargin = dp(activity, 11);
                     card.addView(thumb, tLp);
 
@@ -448,8 +449,9 @@ public final class CharizardTabRenderer {
 
         ImageView img = new ImageView(activity);
         img.setImageResource(c.imageResId);
-        img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 240));
+        img.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        img.setBackgroundColor(0xFF0C1420);
+        LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 370));
         iLp.bottomMargin = dp(activity, 12);
         box.addView(img, iLp);
 
@@ -561,8 +563,9 @@ public final class CharizardTabRenderer {
 
             ImageView spriteImg = new ImageView(activity);
             spriteImg.setImageResource(era.imageResId);
-            spriteImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(dp(activity, 94), dp(activity, 94));
+            spriteImg.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            spriteImg.setBackgroundColor(0xFF101A28);
+            LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(dp(activity, 96), dp(activity, 96));
             sLp.rightMargin = dp(activity, 12);
             top.addView(spriteImg, sLp);
 

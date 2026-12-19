@@ -40,6 +40,12 @@ public final class CircularAvatarView extends View {
             return 1;
         }
     };
+    private static final LruCache<String, Bitmap> ASSET_CACHE = new LruCache<String, Bitmap>(160) {
+        @Override
+        protected int sizeOf(String key, Bitmap value) {
+            return 1;
+        }
+    };
     private static final Set<String> FAILED_URIS = Collections.synchronizedSet(new HashSet<String>());
     private static final ExecutorService PHOTO_EXEC = Executors.newFixedThreadPool(2);
 
@@ -61,6 +67,62 @@ public final class CircularAvatarView extends View {
 
     public void setAvatar(int drawableResId, int ringColor, boolean showDot, int dotColor) {
         setContactAvatar(null, drawableResId, ringColor, showDot, dotColor);
+    }
+
+    public void setAssetAvatar(final String assetPath, int ringColor, boolean showDot, int dotColor) {
+        this.ringColor = ringColor;
+        this.showOnlineDot = showDot;
+        this.dotColor = dotColor;
+        this.boundPhotoUri = "asset://" + assetPath;
+
+        if (!TextUtils.isEmpty(assetPath)) {
+            Bitmap cached = ASSET_CACHE.get(assetPath);
+            if (cached != null && !cached.isRecycled()) {
+                this.activeBmp = cached;
+                invalidate();
+                return;
+            }
+            this.activeBmp = null;
+            invalidate();
+            final String matchKey = this.boundPhotoUri;
+            final Context appCtx = getContext().getApplicationContext();
+            PHOTO_EXEC.execute(new Runnable() {
+                @Override
+                public void run() {
+                    Bitmap decoded = decodeAssetBitmap(appCtx, assetPath);
+                    if (decoded != null) {
+                        ASSET_CACHE.put(assetPath, decoded);
+                        final Bitmap finalBmp = decoded;
+                        post(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (matchKey.equals(boundPhotoUri)) {
+                                    activeBmp = finalBmp;
+                                    invalidate();
+                                }
+                            }
+                        });
+                    }
+                }
+            });
+        } else {
+            this.activeBmp = null;
+            invalidate();
+        }
+    }
+
+    private static Bitmap decodeAssetBitmap(Context ctx, String assetPath) {
+        InputStream in = null;
+        try {
+            in = ctx.getAssets().open(assetPath);
+            return BitmapFactory.decodeStream(in);
+        } catch (Throwable ignored) {
+            return null;
+        } finally {
+            if (in != null) {
+                try { in.close(); } catch (Throwable ignored) {}
+            }
+        }
     }
 
     public void setContactAvatar(final String photoUri, int fallbackTrainerResId, int ringColor, boolean showDot, int dotColor) {

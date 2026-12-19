@@ -161,18 +161,12 @@ public final class FireRedPokedexTabRenderer {
                 card.setBackground(new DexUiDrawable(
                     e.dexNo == 6 || e.frExclusive ? DexUiDrawable.TYPE_HOLO_CARD : DexUiDrawable.TYPE_DEX_CARD, d));
 
-                int artRes = FireRedPokedexRepository.getArtResIdForDexNo(e.dexNo);
-                LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(dp(activity, 52), dp(activity, 52));
+                String artPath = FireRedPokedexRepository.getOfficialArtAssetPath(e.dexNo);
+                LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(dp(activity, 56), dp(activity, 56));
                 avLp.rightMargin = dp(activity, 11);
-                if (artRes != 0) {
-                    CircularAvatarView av = new CircularAvatarView(activity);
-                    av.setAvatar(artRes, c1, e.frExclusive, 0xFFE63946);
-                    card.addView(av, avLp);
-                } else {
-                    PokedexCrestView crest = new PokedexCrestView(activity);
-                    crest.setEntry(e.dexNo, c1, c2, FireRedPokedexRepository.getTypeEmoji(e.type1));
-                    card.addView(crest, avLp);
-                }
+                CircularAvatarView av = new CircularAvatarView(activity);
+                av.setAssetAvatar(artPath, c1, e.frExclusive, 0xFFE63946);
+                card.addView(av, avLp);
 
                 LinearLayout mid = new LinearLayout(activity);
                 mid.setOrientation(LinearLayout.VERTICAL);
@@ -285,33 +279,53 @@ public final class FireRedPokedexTabRenderer {
         box.setBackgroundColor(0xFF0C1420);
         box.setPadding(dp(activity, 16), dp(activity, 16), dp(activity, 16), dp(activity, 14));
 
-        // Top Visual + Identity Header
-        int artRes = FireRedPokedexRepository.getArtResIdForDexNo(e.dexNo);
-        if (artRes != 0 && (e.dexNo == 4 || e.dexNo == 5 || e.dexNo == 6)) {
-            ImageView hero = new ImageView(activity);
-            hero.setImageResource(artRes);
-            hero.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 200));
-            hLp.bottomMargin = dp(activity, 12);
-            box.addView(hero, hLp);
+        // Top Official HD Artwork + Authentic GBA FireRed Sprite Showcase
+        String artPath = FireRedPokedexRepository.getOfficialArtAssetPath(e.dexNo);
+        String frPath  = FireRedPokedexRepository.getFrlgSpriteAssetPath(e.dexNo);
+
+        LinearLayout artBanner = new LinearLayout(activity);
+        artBanner.setOrientation(LinearLayout.HORIZONTAL);
+        artBanner.setGravity(Gravity.CENTER_VERTICAL);
+        artBanner.setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10));
+        artBanner.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_DEX_CARD, d));
+        LinearLayout.LayoutParams abLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        abLp.bottomMargin = dp(activity, 12);
+
+        android.graphics.Bitmap officialBmp = FireRedPokedexRepository.loadAssetBitmapSync(activity, artPath);
+        ImageView bigArt = new ImageView(activity);
+        if (officialBmp != null) bigArt.setImageBitmap(officialBmp);
+        bigArt.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        bigArt.setBackgroundColor(0xFF0E1B2B);
+        artBanner.addView(bigArt, new LinearLayout.LayoutParams(0, dp(activity, 155), 1.4f));
+
+        LinearLayout spriteCol = new LinearLayout(activity);
+        spriteCol.setOrientation(LinearLayout.VERTICAL);
+        spriteCol.setGravity(Gravity.CENTER_HORIZONTAL);
+        spriteCol.setPadding(dp(activity, 10), 0, 0, 0);
+        android.graphics.Bitmap frBmp = FireRedPokedexRepository.loadAssetBitmapSync(activity, frPath);
+        ImageView sprIv = new ImageView(activity);
+        if (frBmp != null) {
+            android.graphics.Bitmap crisp = android.graphics.Bitmap.createScaledBitmap(frBmp, 192, 192, false);
+            sprIv.setImageBitmap(crisp);
         }
+        sprIv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        sprIv.setBackgroundColor(0xFF132030);
+        spriteCol.addView(sprIv, new LinearLayout.LayoutParams(dp(activity, 88), dp(activity, 88)));
+        TextView sprLbl = new TextView(activity);
+        sprLbl.setText("GBA FIRERED\nSPRITE");
+        sprLbl.setGravity(Gravity.CENTER);
+        sprLbl.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        sprLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
+        sprLbl.setTextColor(0xFFFFD036);
+        sprLbl.setPadding(0, dp(activity, 5), 0, 0);
+        spriteCol.addView(sprLbl);
+        artBanner.addView(spriteCol, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        box.addView(artBanner, abLp);
 
         LinearLayout hdrRow = new LinearLayout(activity);
         hdrRow.setOrientation(LinearLayout.HORIZONTAL);
         hdrRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        LinearLayout.LayoutParams emblemLp = new LinearLayout.LayoutParams(dp(activity, 62), dp(activity, 62));
-        emblemLp.rightMargin = dp(activity, 12);
-        if (artRes != 0) {
-            CircularAvatarView av = new CircularAvatarView(activity);
-            av.setAvatar(artRes, c1, true, 0xFF2AE888);
-            hdrRow.addView(av, emblemLp);
-        } else {
-            PokedexCrestView crest = new PokedexCrestView(activity);
-            crest.setEntry(e.dexNo, c1, c2, FireRedPokedexRepository.getTypeEmoji(e.type1));
-            hdrRow.addView(crest, emblemLp);
-        }
 
         LinearLayout idCol = new LinearLayout(activity);
         idCol.setOrientation(LinearLayout.VERTICAL);
