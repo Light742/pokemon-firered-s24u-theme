@@ -7,6 +7,8 @@ pokecomm-app/build/
 
 # Distribution binaries (published cleanly via GitHub Releases, not git history)
 *.apk
+*.apk.idsig
+*.idsig
 *.zip
 
 # OS junk

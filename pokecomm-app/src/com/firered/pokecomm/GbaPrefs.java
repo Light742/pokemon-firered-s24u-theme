@@ -145,4 +145,53 @@ public final class GbaPrefs {
     public static void setLastUpdateCheckMs(Context c, long ms) {
         sp(c).edit().putLong("last_update_check_ms", ms).apply();
     }
+
+    // Trainer Profile, Signature & Dual-SIM Preferences
+    public static String getTrainerName(Context c) {
+        return sp(c).getString("trainer_name", "TRAINER RED");
+    }
+
+    public static void setTrainerName(Context c, String name) {
+        sp(c).edit().putString("trainer_name", (name == null || name.trim().isEmpty()) ? "TRAINER RED" : name.trim()).apply();
+    }
+
+    public static boolean isSignatureEnabled(Context c) {
+        return sp(c).getBoolean("sms_sig_enabled", false);
+    }
+
+    public static void setSignatureEnabled(Context c, boolean v) {
+        sp(c).edit().putBoolean("sms_sig_enabled", v).apply();
+    }
+
+    public static String getSmsSignature(Context c) {
+        return sp(c).getString("sms_sig_text", "— Sent via DEX-OS");
+    }
+
+    public static void setSmsSignature(Context c, String s) {
+        sp(c).edit().putString("sms_sig_text", s == null ? "" : s.trim()).apply();
+    }
+
+    public static int getPreferredSimSubId(Context c) {
+        return sp(c).getInt("preferred_sim_sub_id", -1);
+    }
+
+    public static void setPreferredSimSubId(Context c, int subId) {
+        sp(c).edit().putInt("preferred_sim_sub_id", subId).apply();
+    }
+
+    // 6-Slot VIP Party Contacts (slot 0..5 -> "name|number")
+    public static String getVipSlotName(Context c, int slot) {
+        return sp(c).getString("vip_name_" + slot, "");
+    }
+
+    public static String getVipSlotNumber(Context c, int slot) {
+        return sp(c).getString("vip_num_" + slot, "");
+    }
+
+    public static void setVipSlot(Context c, int slot, String name, String number) {
+        sp(c).edit()
+            .putString("vip_name_" + slot, name == null ? "" : name.trim())
+            .putString("vip_num_" + slot, number == null ? "" : number.trim())
+            .apply();
+    }
 }

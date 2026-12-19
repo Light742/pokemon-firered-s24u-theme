@@ -11,9 +11,12 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.location.Location;
+import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -43,14 +46,14 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * POKÉDEX MESSENGER // DEX-OS v5.2 for Samsung Galaxy S24 Ultra.
- * Complete 6-screen modern tactical Pokédex interface:
- *   TAB 0 = 01 | DEX INBOX (Chats + Quick-Status HD Avatars + Live Search + S24 SMS / Kanto)
- *   TAB 1 = 03 | DEX SCANNER (Live Animated Holographic AR Scanner)
- *   TAB 2 = 04 | TRAINER PARTY (6-Mon Gen 1 Team Roster + HP Bars + Heal Team / Stat Summary)
- *   TAB 3 = 05 | FIELD RADAR (Interactive Kanto Tactical Route Map + Zoom + Storm Alert)
- *   TAB 4 = 06 | TRAINER ID (Trainer Red Card + 8 Kanto Badges + Battle Record + DEX System)
- *   TAB 5 = DEX CONTACTS (Overhauled Tactical Phonebook Directory via Pokédex Contacts / Header)
+ * POKÉDEX MESSENGER // DEX-OS v5.2 Pro for Samsung Galaxy S24 Ultra.
+ * All 5 navigation tabs are real, everyday messaging power-tools:
+ *   TAB 0 = DEX CHAT (Inbox + Quick-Status HD Avatars + Live Search + S24 SMS / Kanto)
+ *   TAB 1 = SCANNER (Real SMS OTP Vault w/ 1-Tap Copy + Team Rocket Spam/Phishing Shield)
+ *   TAB 2 = PARTY (6-Slot Pinned VIP Favorite Contacts w/ 1-Tap Call & Chat)
+ *   TAB 3 = RADAR (Real S24 Live GPS Location SMS Sharer + Quick Dispatch Templates)
+ *   TAB 4 = TRAINER ID (Editable Trainer Name, Real SMS Stats, Dual-SIM Picker, SMS Signature & OTA)
+ *   TAB 5 = DEX CONTACTS (Overhauled Tactical Phonebook Directory)
  */
 public class MainActivity extends Activity {
 
@@ -63,13 +66,19 @@ public class MainActivity extends Activity {
     public static final int TAB_CONTACTS = 5;
 
     private static final int REQ_PERMS = 101;
-    private static final int REQ_PICK_CONTACT = 102;
+    private static final int REQ_PICK_CONTACT_NEW = 102;
     private static final int REQ_DEFAULT_SMS = 103;
+    private static final int REQ_PICK_VIP_CONTACT = 104;
+    private static final int REQ_LOC_PERM = 105;
+    private static final int REQ_PICK_DISPATCH_TARGET = 106;
 
     private int activeTab = TAB_INBOX;
     private String searchQuery = "";
-    private int scannerIdx = 0;
-    private boolean scannerLocked = false;
+    private boolean scannerShowSpam = false;
+    private int pendingVipSlot = -1;
+    private String pendingDispatchDraft = null;
+    private String lastGpsSummary = null;
+    private String lastGpsShareMsg = null;
 
     private TextView headerTitle;
     private TextView headerSub;
@@ -87,7 +96,7 @@ public class MainActivity extends Activity {
     private final BroadcastReceiver smsRefreshReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            if (activeTab == TAB_INBOX) renderActiveTab();
+            if (activeTab == TAB_INBOX || activeTab == TAB_SCANNER) renderActiveTab();
         }
     };
 
@@ -154,7 +163,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        // 1. Brushed Crimson Pokédex Top Header Bar (DEX-OS v5.2)
+        // 1. Brushed Crimson Pokédex Top Header Bar
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -170,7 +179,7 @@ public class MainActivity extends Activity {
         headerTitle.setLetterSpacing(0.05f);
         headerTitle.setTextColor(0xFFFFFFFF);
         headerSub = new TextView(this);
-        headerSub.setText("• 3 UNREAD • DEX-OS v5.2");
+        headerSub.setText("• DEX-OS v5.2 PRO");
         headerSub.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
         headerSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
         headerSub.setTextColor(0xFF38D9F5);
@@ -198,7 +207,6 @@ public class MainActivity extends Activity {
         mpLp.rightMargin = dp(6);
         header.addView(modeSwitchPill, mpLp);
 
-        // Contacts Directory quick-jump icon
         TextView btnContacts = makeHeaderCircleBtn("📇", d);
         btnContacts.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -212,7 +220,6 @@ public class MainActivity extends Activity {
         cLp.rightMargin = dp(6);
         header.addView(btnContacts, cLp);
 
-        // New Message quick button
         TextView btnNew = makeHeaderCircleBtn("＋", d);
         btnNew.setTextColor(0xFF38D9F5);
         btnNew.setOnClickListener(new View.OnClickListener() {
@@ -229,13 +236,13 @@ public class MainActivity extends Activity {
         contentHost = new FrameLayout(this);
         root.addView(contentHost, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        // 3. Exact 5-Tab Brushed Crimson Pokédex Bottom Navigation Bar (matches DEX-OS v5.2 mockup!)
+        // 3. Brushed Crimson Pokédex 5-Tab Bottom Navigation Bar
         LinearLayout navBar = new LinearLayout(this);
         navBar.setOrientation(LinearLayout.HORIZONTAL);
         navBar.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_BOTTOM_NAV, d));
         navBar.setPadding(dp(4), dp(6), dp(4), dp(8));
 
-        String[] navTexts = { "💬\nDEX CHAT", "◎\nSCANNER", "⚡\nPARTY", "🗺\nMAP", "🪪\nTRAINER ID" };
+        String[] navTexts = { "💬\nDEX CHAT", "◎\nSCANNER", "⚡\nPARTY", "📍\nRADAR", "🪪\nTRAINER ID" };
         for (int i = 0; i < 5; i++) {
             final int idx = i;
             LinearLayout tab = new LinearLayout(this);
@@ -318,7 +325,7 @@ public class MainActivity extends Activity {
         for (SmsRepository.ThreadItem t : allThreads) unread += t.unreadCount;
 
         headerTitle.setText("DEX INBOX");
-        headerSub.setText("• " + unread + " UNREAD • " + (demo ? "KANTO NETWORK" : (SmsRepository.isDefaultSmsApp(this) ? "DEFAULT SMS" : "S24 SMS LINK")));
+        headerSub.setText("• " + unread + " UNREAD • " + (demo ? "KANTO DEMO" : (SmsRepository.isDefaultSmsApp(this) ? "DEFAULT SMS" : SmsRepository.getCarrierName(this) + " SMS")));
 
         LinearLayout wrap = new LinearLayout(this);
         wrap.setOrientation(LinearLayout.VERTICAL);
@@ -328,7 +335,7 @@ public class MainActivity extends Activity {
         sLp.setMargins(dp(12), dp(10), dp(12), dp(8));
         wrap.addView(search, sLp);
 
-        // Modern HD Circular Quick-Status Avatar Strip with online/exploring/battling status tags!
+        // Quick-Status Avatar Strip
         HorizontalScrollView hsv = new HorizontalScrollView(this);
         hsv.setHorizontalScrollBarEnabled(false);
         LinearLayout strip = new LinearLayout(this);
@@ -336,7 +343,7 @@ public class MainActivity extends Activity {
         strip.setPadding(dp(12), dp(2), dp(12), dp(10));
 
         int[] rings = { 0xFF2AE888, 0xFF38D9F5, 0xFFFFB703, 0xFFB84AE0, 0xFFE63946 };
-        String[] statuses = { "active", "online", "exploring", "battling", "ready" };
+        String[] statuses = { "active", "online", "recent", "synced", "ready" };
         int maxStrip = Math.min(8, allThreads.size());
         for (int i = 0; i < maxStrip; i++) {
             final SmsRepository.ThreadItem item = allThreads.get(i);
@@ -379,9 +386,9 @@ public class MainActivity extends Activity {
         hsv.addView(strip);
         wrap.addView(hsv);
 
-        if (!demo && !SmsRepository.hasReadSmsPermission(this)) {
-            wrap.addView(makePermissionCard("LINK GALAXY S24 ULTRA SMS & CONTACTS",
-                "Grant SMS & Contacts access to display your real texts in modern DEX-OS v5.2 style.", d));
+        if (!demo && (!SmsRepository.hasReadSmsPermission(this) || !SmsRepository.hasSendSmsPermission(this))) {
+            wrap.addView(makePermissionCard("ENABLE REAL S24 ULTRA SMS",
+                "Grant SMS, Contacts & Phone State permissions to read and send live texts with delivery status.", d));
         }
 
         final ListView lv = new ListView(this);
@@ -425,290 +432,492 @@ public class MainActivity extends Activity {
         }
     }
 
-    // ==================== 03 | DEX SCANNER (LIVE FIELD AR) ====================
+    // ==================== 02 | DEX SCANNER: REAL OTP VAULT + TEAM ROCKET SPAM SHIELD ====================
     private void renderScannerTab() {
         final float d = getResources().getDisplayMetrics().density;
-        final List<ContactsRepository.PartyMon> party = ContactsRepository.getParty();
-        final ContactsRepository.PartyMon target = party.get(scannerIdx % party.size());
+        SmsScannerEngine.ScanReport rep = SmsScannerEngine.scanInbox(this);
 
-        headerTitle.setText("DEX SCANNER");
-        headerSub.setText("// LIVE FIELD AR • BIO-TELEMETRY ACTIVE");
+        headerTitle.setText("DEX SMS SCANNER");
+        headerSub.setText("// OTP VAULT (" + rep.otps.size() + ") • SPAM SHIELD (" + rep.threats.size() + " FLAGGED)");
 
-        LinearLayout wrap = new LinearLayout(this);
-        wrap.setOrientation(LinearLayout.VERTICAL);
-        wrap.setPadding(dp(14), dp(12), dp(14), dp(12));
+        ScrollView sc = new ScrollView(this);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(12), dp(10), dp(12), dp(18));
 
-        // Top Scanning Status Bar
-        TextView scanHdr = new TextView(this);
-        scanHdr.setText(scannerLocked ? "TARGET LOCKED • 100%" : "SCANNING... 89%");
-        scanHdr.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
-        scanHdr.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        scanHdr.setTextColor(scannerLocked ? 0xFF2AE888 : 0xFF38D9F5);
-        wrap.addView(scanHdr);
+        // Compact Holographic Alakazam Scanner Telemetry Card
+        LinearLayout hud = new LinearLayout(this);
+        hud.setOrientation(LinearLayout.HORIZONTAL);
+        hud.setGravity(Gravity.CENTER_VERTICAL);
+        hud.setPadding(dp(12), dp(10), dp(12), dp(10));
+        hud.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_HOLO_CARD, d));
 
-        TextView targetName = new TextView(this);
-        targetName.setText("SPECIMEN: ALPHA " + target.name + " " + target.dexNo);
-        targetName.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        targetName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        targetName.setTextColor(0xFFC8E2F4);
-        targetName.setPadding(0, dp(2), 0, dp(6));
-        wrap.addView(targetName);
+        DexScannerView miniRadar = new DexScannerView(this);
+        miniRadar.setTarget(scannerShowSpam ? R.drawable.ic_fr_youtube : R.drawable.ic_fr_chatgpt, 100, true);
+        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(dp(84), dp(84));
+        rLp.rightMargin = dp(12);
+        hud.addView(miniRadar, rLp);
 
-        // Cyan Scan Progress Bar
-        LinearLayout pBarBg = new LinearLayout(this);
-        pBarBg.setBackgroundColor(0xFF1A2A3A);
-        View pFill = new View(this);
-        pFill.setBackgroundColor(scannerLocked ? 0xFF2AE888 : 0xFF38D9F5);
-        pBarBg.addView(pFill, new LinearLayout.LayoutParams(0, dp(4), scannerLocked ? 1f : 0.89f));
-        if (!scannerLocked) pBarBg.addView(new View(this), new LinearLayout.LayoutParams(0, dp(4), 0.11f));
-        wrap.addView(pBarBg, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(4)));
+        LinearLayout hInfo = new LinearLayout(this);
+        hInfo.setOrientation(LinearLayout.VERTICAL);
+        TextView h1 = new TextView(this);
+        h1.setText("SCANNED " + rep.totalScanned + " MESSAGES");
+        h1.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        h1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        h1.setTextColor(0xFF38D9F5);
+        TextView h2 = new TextView(this);
+        h2.setText("OTP CODES FOUND: " + rep.otps.size() + "\nTEAM ROCKET THREATS: " + rep.threats.size()
+            + "\nSHIELD STATUS: " + (rep.threats.isEmpty() ? "CLEAN ✓" : "ALERT ⚠"));
+        h2.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        h2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        h2.setTextColor(rep.threats.isEmpty() ? 0xFF2AE888 : 0xFFFFD036);
+        h2.setPadding(0, dp(3), 0, 0);
+        hInfo.addView(h1);
+        hInfo.addView(h2);
+        hud.addView(hInfo, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        col.addView(hud);
 
-        // Animated Holographic Reticle Canvas
-        final DexScannerView scannerView = new DexScannerView(this);
-        scannerView.setTarget(target.avatarResId, scannerLocked ? 100 : 89, scannerLocked);
-        wrap.addView(scannerView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-
-        // Bio-Telemetry Readout Block (matching 03 | DEX SCANNER!)
-        LinearLayout teleCard = new LinearLayout(this);
-        teleCard.setOrientation(LinearLayout.VERTICAL);
-        teleCard.setPadding(dp(14), dp(10), dp(14), dp(10));
-        teleCard.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_DEX_CARD, d));
-        TextView teleTv = new TextView(this);
-        String typeStr = target.type1 + (target.type2 != null ? " / " + target.type2 : "");
-        teleTv.setText("CAPTURE RATE: " + (scannerLocked ? "84% (LOCKED)" : "34%")
-            + "\nTYPE: " + typeStr
-            + "\nBIO-TELEMETRY: STABLE  •  LV." + target.level
-            + "\nRANGE: 42m  •  ATK " + target.atk + " / SPD " + target.spd);
-        teleTv.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        teleTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        teleTv.setLineSpacing(dp(3), 1f);
-        teleTv.setTextColor(0xFFD6EAF8);
-        teleCard.addView(teleTv);
+        // Mode Toggle Pills: [OTP VAULT] | [SPAM SHIELD] | [↻ RESCAN]
+        LinearLayout tabs = new LinearLayout(this);
+        tabs.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tLp.topMargin = dp(10);
         tLp.bottomMargin = dp(10);
-        wrap.addView(teleCard, tLp);
 
-        // 3 Tactical Action Buttons: CALIBRATE | LOCK TARGET | CAPTURE SIM
-        LinearLayout btnRow = new LinearLayout(this);
-        btnRow.setOrientation(LinearLayout.HORIZONTAL);
-
-        TextView bCal = makeDexActionBtn("◎\nCALIBRATE", 0xFF142536, 0xFF38D9F5, d);
-        bCal.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                GbaSoundEngine.playCursorMove(MainActivity.this);
-                scannerIdx = (scannerIdx + 1) % party.size();
-                scannerLocked = false;
-                renderScannerTab();
-            }
+        TextView bOtp = makeDexPillButton("🔑 OTP VAULT (" + rep.otps.size() + ")",
+            !scannerShowSpam ? 0xFF38D9F5 : 0xFF162638, !scannerShowSpam ? 0xFF0A1019 : 0xFFC8E2F4, d);
+        bOtp.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { GbaSoundEngine.playCursorMove(MainActivity.this); scannerShowSpam = false; renderScannerTab(); }
         });
-        LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        b1.rightMargin = dp(8);
-        btnRow.addView(bCal, b1);
+        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        p1.rightMargin = dp(6);
+        tabs.addView(bOtp, p1);
 
-        TextView bLock = makeDexActionBtn("⌖\nLOCK TARGET", scannerLocked ? 0xFF1A4B38 : 0xFF142536, scannerLocked ? 0xFF2AE888 : 0xFF38D9F5, d);
-        bLock.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                GbaSoundEngine.playMenuSelect(MainActivity.this);
-                scannerLocked = !scannerLocked;
-                renderScannerTab();
-            }
+        TextView bSpam = makeDexPillButton("🛡 SPAM (" + rep.threats.size() + ")",
+            scannerShowSpam ? 0xFFE63946 : 0xFF162638, 0xFFFFFFFF, d);
+        bSpam.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { GbaSoundEngine.playCursorMove(MainActivity.this); scannerShowSpam = true; renderScannerTab(); }
         });
-        LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        b2.rightMargin = dp(8);
-        btnRow.addView(bLock, b2);
+        LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        p2.rightMargin = dp(6);
+        tabs.addView(bSpam, p2);
 
-        TextView bCap = makeDexActionBtn("◉\nCAPTURE SIM", 0xFF3D1722, 0xFFFFD036, d);
-        bCap.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                GbaSoundEngine.playReceiveChime(MainActivity.this);
-                Toast.makeText(MainActivity.this, "Gotcha! " + target.name + " " + target.dexNo + " telemetry logged to DEX-OS!", Toast.LENGTH_LONG).show();
-            }
+        TextView bRescan = makeDexPillButton("↻", 0xFF162638, 0xFFFFD036, d);
+        bRescan.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { GbaSoundEngine.playMenuSelect(MainActivity.this); renderScannerTab(); }
         });
-        btnRow.addView(bCap, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        wrap.addView(btnRow);
+        tabs.addView(bRescan);
+        col.addView(tabs, tLp);
 
-        contentHost.addView(wrap);
+        if (!scannerShowSpam) {
+            if (rep.otps.isEmpty()) {
+                col.addView(makeEmptyInfoCard("NO RECENT OTP CODES", "Verification codes from GCash, Banks, Google, and apps will appear here automatically for 1-tap copying!", d));
+            } else {
+                for (final SmsScannerEngine.OtpHit hit : rep.otps) {
+                    LinearLayout card = new LinearLayout(this);
+                    card.setOrientation(LinearLayout.HORIZONTAL);
+                    card.setGravity(Gravity.CENTER_VERTICAL);
+                    card.setPadding(dp(12), dp(10), dp(12), dp(10));
+                    card.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_DEX_CARD, d));
+                    LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    cLp.bottomMargin = dp(8);
+
+                    LinearLayout left = new LinearLayout(this);
+                    left.setOrientation(LinearLayout.VERTICAL);
+                    TextView codeTv = new TextView(this);
+                    codeTv.setText(hit.code);
+                    codeTv.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+                    codeTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+                    codeTv.setTextColor(0xFF38D9F5);
+                    TextView metaTv = new TextView(this);
+                    metaTv.setText(hit.sender.toUpperCase(Locale.US) + "  •  " + SmsRepository.formatTime(hit.timestamp));
+                    metaTv.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+                    metaTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+                    metaTv.setTextColor(0xFFFFD036);
+                    TextView snTv = new TextView(this);
+                    snTv.setText(hit.snippet);
+                    snTv.setTypeface(Typeface.SANS_SERIF);
+                    snTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+                    snTv.setTextColor(0xFFA8C0D6);
+                    snTv.setMaxLines(2);
+                    snTv.setEllipsize(TextUtils.TruncateAt.END);
+                    left.addView(codeTv);
+                    left.addView(metaTv);
+                    left.addView(snTv);
+                    card.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                    TextView copyBtn = makeDexPillButton("📋 COPY", 0xFF38D9F5, 0xFF0A1019, d);
+                    copyBtn.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            GbaSoundEngine.playSendChime(MainActivity.this);
+                            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("OTP", hit.code));
+                            Toast.makeText(MainActivity.this, "Copied OTP: " + hit.code, Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                    LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    bLp.leftMargin = dp(8);
+                    card.addView(copyBtn, bLp);
+                    col.addView(card, cLp);
+                }
+            }
+        } else {
+            if (rep.threats.isEmpty()) {
+                col.addView(makeEmptyInfoCard("TEAM ROCKET SHIELD: ALL CLEAR ✓", "Zero phishing links or suspicious scam texts found across your last " + rep.totalScanned + " incoming messages!", d));
+            } else {
+                for (SmsScannerEngine.SpamHit sp : rep.threats) {
+                    LinearLayout card = new LinearLayout(this);
+                    card.setOrientation(LinearLayout.VERTICAL);
+                    card.setPadding(dp(12), dp(10), dp(12), dp(10));
+                    card.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_DEX_CARD, d));
+                    LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    cLp.bottomMargin = dp(8);
+
+                    TextView t1 = new TextView(this);
+                    t1.setText("⚠ " + sp.reason);
+                    t1.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+                    t1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+                    t1.setTextColor(0xFFFF5A66);
+                    TextView t2 = new TextView(this);
+                    t2.setText("FROM: " + sp.sender + "  •  " + SmsRepository.formatTime(sp.timestamp));
+                    t2.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+                    t2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+                    t2.setTextColor(0xFFFFD036);
+                    TextView t3 = new TextView(this);
+                    t3.setText(sp.snippet);
+                    t3.setTypeface(Typeface.SANS_SERIF);
+                    t3.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+                    t3.setTextColor(0xFFC8DAE8);
+                    t3.setMaxLines(3);
+                    t3.setEllipsize(TextUtils.TruncateAt.END);
+                    card.addView(t1);
+                    card.addView(t2);
+                    card.addView(t3);
+                    col.addView(card, cLp);
+                }
+            }
+        }
+
+        sc.addView(col);
+        contentHost.addView(sc);
     }
 
-    // ==================== 04 | TRAINER PARTY (ROSTER) ====================
+    // ==================== 03 | PARTY: 6-SLOT PINNED VIP FAVORITE CONTACTS ====================
     private void renderPartyTab() {
-        float d = getResources().getDisplayMetrics().density;
-        headerTitle.setText("TRAINER PARTY");
-        headerSub.setText("// TEAM (6/6) • GEN 1 KANTO SQUAD");
+        final float d = getResources().getDisplayMetrics().density;
+        List<ContactsRepository.PartyMon> partners = ContactsRepository.getParty();
+        int assigned = 0;
+        for (int i = 0; i < 6; i++) {
+            if (!TextUtils.isEmpty(GbaPrefs.getVipSlotNumber(this, i))) assigned++;
+        }
+
+        headerTitle.setText("VIP PARTY SQUAD");
+        headerSub.setText("// PINNED FAVORITES (" + assigned + "/6) • 1-TAP CALL & CHAT");
 
         ScrollView sc = new ScrollView(this);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(12), dp(10), dp(12), dp(16));
 
-        for (final ContactsRepository.PartyMon m : ContactsRepository.getParty()) {
+        for (int i = 0; i < 6; i++) {
+            final int slotIdx = i;
+            final ContactsRepository.PartyMon partner = partners.get(i % partners.size());
+            final String vipName = GbaPrefs.getVipSlotName(this, i);
+            final String vipNum  = GbaPrefs.getVipSlotNumber(this, i);
+            final boolean isBound = !TextUtils.isEmpty(vipNum);
+
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.HORIZONTAL);
             card.setGravity(Gravity.CENTER_VERTICAL);
-            card.setPadding(dp(12), dp(10), dp(12), dp(10));
-            card.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_DEX_CARD, d));
+            card.setPadding(dp(12), dp(10), dp(10), dp(10));
+            card.setBackground(new DexUiDrawable(isBound ? DexUiDrawable.TYPE_HOLO_CARD : DexUiDrawable.TYPE_DEX_CARD, d));
             LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             cLp.bottomMargin = dp(8);
 
             CircularAvatarView av = new CircularAvatarView(this);
-            av.setAvatar(m.avatarResId, m.type1Color, false, 0);
+            av.setAvatar(partner.avatarResId, isBound ? partner.type1Color : 0xFF3E5266, isBound, 0xFF2AE888);
             LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(dp(52), dp(52));
             aLp.rightMargin = dp(12);
             card.addView(av, aLp);
 
-            LinearLayout right = new LinearLayout(this);
-            right.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout mid = new LinearLayout(this);
+            mid.setOrientation(LinearLayout.VERTICAL);
 
-            LinearLayout top = new LinearLayout(this);
-            top.setOrientation(LinearLayout.HORIZONTAL);
-            top.setGravity(Gravity.CENTER_VERTICAL);
+            TextView titleTv = new TextView(this);
+            titleTv.setText(isBound ? vipName.toUpperCase(Locale.US) : "SLOT #" + (i + 1) + " • " + partner.name);
+            titleTv.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+            titleTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+            titleTv.setTextColor(isBound ? 0xFFFFFFFF : 0xFF9EB5CA);
+            titleTv.setSingleLine(true);
+            mid.addView(titleTv);
 
-            TextView nm = new TextView(this);
-            nm.setText(m.name);
-            nm.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
-            nm.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
-            nm.setTextColor(0xFFFFFFFF);
-            top.addView(nm, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView subTv = new TextView(this);
+            subTv.setText(isBound ? partner.name + " PARTNER • " + vipNum : "Tap '+ PIN' to assign a VIP contact here");
+            subTv.setTypeface(Typeface.MONOSPACE);
+            subTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+            subTv.setTextColor(isBound ? 0xFF38D9F5 : 0xFF6E849A);
+            subTv.setSingleLine(true);
+            mid.addView(subTv);
+            card.addView(mid, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-            top.addView(makeTypePill(m.type1, m.type1Color, d));
-            if (m.type2 != null) {
-                TextView t2 = makeTypePill(m.type2, m.type2Color, d);
-                LinearLayout.LayoutParams t2Lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                t2Lp.leftMargin = dp(4);
-                top.addView(t2, t2Lp);
+            if (isBound) {
+                TextView callBtn = makeDexPillButton("📞", 0xFF193245, 0xFF2AE888, d);
+                callBtn.setPadding(dp(9), dp(7), dp(9), dp(7));
+                callBtn.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        GbaSoundEngine.playCursorMove(MainActivity.this);
+                        startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + vipNum)));
+                    }
+                });
+                LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                b1.rightMargin = dp(5);
+                card.addView(callBtn, b1);
+
+                TextView chatBtn = makeDexPillButton("💬", 0xFF193245, 0xFF38D9F5, d);
+                chatBtn.setPadding(dp(9), dp(7), dp(9), dp(7));
+                chatBtn.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        GbaSoundEngine.playMenuSelect(MainActivity.this);
+                        Intent ci = new Intent(MainActivity.this, ChatActivity.class);
+                        ci.putExtra("address", vipNum);
+                        ci.putExtra("name", vipName);
+                        ci.putExtra("subtitle", "VIP PARTY #" + (slotIdx + 1));
+                        ci.putExtra("avatar", partner.avatarResId);
+                        ci.putExtra("demo", false);
+                        startActivity(ci);
+                    }
+                });
+                LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                b2.rightMargin = dp(5);
+                card.addView(chatBtn, b2);
+
+                TextView editBtn = makeDexPillButton("✎", 0xFF2B2230, 0xFFFFD036, d);
+                editBtn.setPadding(dp(8), dp(7), dp(8), dp(7));
+                editBtn.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { showVipSlotMenu(slotIdx, vipName); }
+                });
+                card.addView(editBtn);
+            } else {
+                TextView pinBtn = makeDexPillButton("+ PIN", 0xFF38D9F5, 0xFF0A1019, d);
+                pinBtn.setPadding(dp(11), dp(7), dp(11), dp(7));
+                pinBtn.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        GbaSoundEngine.playMenuSelect(MainActivity.this);
+                        pendingVipSlot = slotIdx;
+                        startActivityForResult(new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI), REQ_PICK_VIP_CONTACT);
+                    }
+                });
+                card.addView(pinBtn);
             }
-            right.addView(top);
 
-            TextView meta = new TextView(this);
-            meta.setText(m.dexNo + " • Lv." + m.level + " • HP: " + m.hpPercent + "% • READY");
-            meta.setTypeface(Typeface.MONOSPACE);
-            meta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
-            meta.setTextColor(0xFF9EB5CA);
-            LinearLayout.LayoutParams mLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            mLp.topMargin = dp(2);
-            mLp.bottomMargin = dp(6);
-            right.addView(meta, mLp);
-
-            LinearLayout barBg = new LinearLayout(this);
-            barBg.setBackgroundColor(0xFF1E2D3D);
-            View barFill = new View(this);
-            barFill.setBackgroundColor(m.hpPercent >= 80 ? 0xFF2AE888 : 0xFF38D9F5);
-            barBg.addView(barFill, new LinearLayout.LayoutParams(0, dp(5.5f), m.hpPercent / 100f));
-            if (m.hpPercent < 100) barBg.addView(new View(this), new LinearLayout.LayoutParams(0, dp(5.5f), (100 - m.hpPercent) / 100f));
-            right.addView(barBg, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(5.5f)));
-
-            card.addView(right, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             col.addView(card, cLp);
         }
-
-        LinearLayout btnRow = new LinearLayout(this);
-        btnRow.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rLp.topMargin = dp(6);
-
-        TextView healBtn = makeDexPillButton("✚ HEAL TEAM", 0xFF163042, 0xFF2AE888, d);
-        healBtn.setPadding(dp(12), dp(12), dp(12), dp(12));
-        healBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                ContactsRepository.healAllParty();
-                GbaSoundEngine.playReceiveChime(MainActivity.this);
-                Toast.makeText(MainActivity.this, "All 6 Gen 1 Pokémon restored to 100% HP!", Toast.LENGTH_SHORT).show();
-                renderPartyTab();
-            }
-        });
-        LinearLayout.LayoutParams h1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        h1.rightMargin = dp(8);
-        btnRow.addView(healBtn, h1);
-
-        TextView statBtn = makeDexPillButton("📊 STAT SUMMARY", 0xFF163042, 0xFF38D9F5, d);
-        statBtn.setPadding(dp(12), dp(12), dp(12), dp(12));
-        statBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                GbaSoundEngine.playMenuSelect(MainActivity.this);
-                new AlertDialog.Builder(MainActivity.this)
-                    .setTitle("KANTO SQUAD TELEMETRY")
-                    .setMessage("AVG LEVEL: 56.7\nTOTAL ATK: 382  •  TOTAL SPD: 543\nSYNERGY: FIRE / ELECTRIC / WATER / PSYCHIC\nSTATUS: INDIGO LEAGUE READY")
-                    .setPositiveButton("OK", null)
-                    .show();
-            }
-        });
-        btnRow.addView(statBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        col.addView(btnRow, rLp);
 
         sc.addView(col);
         contentHost.addView(sc);
     }
 
-    // ==================== 05 | FIELD RADAR (MAP) ====================
+    private void showVipSlotMenu(final int slotIdx, String currentName) {
+        new AlertDialog.Builder(this)
+            .setTitle("VIP SLOT #" + (slotIdx + 1) + " — " + currentName)
+            .setItems(new String[] { "Change VIP Contact", "Clear Slot" }, new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface dialog, int which) {
+                    if (which == 0) {
+                        pendingVipSlot = slotIdx;
+                        startActivityForResult(new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI), REQ_PICK_VIP_CONTACT);
+                    } else {
+                        GbaPrefs.setVipSlot(MainActivity.this, slotIdx, "", "");
+                        renderPartyTab();
+                    }
+                }
+            })
+            .show();
+    }
+
+    // ==================== 04 | RADAR (MAP): LIVE S24 GPS LOCATION SHARE + QUICK TEMPLATES ====================
     private void renderMapTab() {
-        float d = getResources().getDisplayMetrics().density;
+        final float d = getResources().getDisplayMetrics().density;
         headerTitle.setText("FIELD RADAR");
-        headerSub.setText("// KANTO ROUTE 1 • LIVE TELEMETRY MAP");
+        headerSub.setText("// LIVE GPS PING & QUICK SMS DISPATCH");
 
-        FrameLayout frame = new FrameLayout(this);
+        ScrollView sc = new ScrollView(this);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(12), dp(10), dp(12), dp(18));
 
+        // Interactive Radar Map Panel
+        FrameLayout mapBox = new FrameLayout(this);
         final DexRadarMapView mapView = new DexRadarMapView(this);
-        frame.addView(mapView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (lastGpsSummary != null) {
+            mapView.setBeacon("GPS LOCK ACQUIRED", lastGpsSummary);
+        } else {
+            mapView.setBeacon("TAP 'LOCK MY GPS'", "Ready to ping live coordinates via SMS");
+        }
+        mapBox.addView(mapView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(220)));
 
-        // Zoom + / - floating tactical buttons on right side
         LinearLayout zoomCol = new LinearLayout(this);
         zoomCol.setOrientation(LinearLayout.VERTICAL);
         TextView zIn = makeHeaderCircleBtn("＋", d);
-        zIn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { GbaSoundEngine.playCursorMove(MainActivity.this); mapView.zoomIn(); }
-        });
+        zIn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { mapView.zoomIn(); } });
         TextView zOut = makeHeaderCircleBtn("－", d);
-        zOut.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { GbaSoundEngine.playCursorMove(MainActivity.this); mapView.zoomOut(); }
-        });
-        LinearLayout.LayoutParams zLp = new LinearLayout.LayoutParams(dp(40), dp(40));
-        zLp.bottomMargin = dp(8);
+        zOut.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { mapView.zoomOut(); } });
+        LinearLayout.LayoutParams zLp = new LinearLayout.LayoutParams(dp(34), dp(34));
+        zLp.bottomMargin = dp(6);
         zoomCol.addView(zIn, zLp);
-        zoomCol.addView(zOut, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        zoomCol.addView(zOut, new LinearLayout.LayoutParams(dp(34), dp(34)));
         FrameLayout.LayoutParams zfLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         zfLp.gravity = Gravity.END | Gravity.BOTTOM;
-        zfLp.setMargins(0, 0, dp(14), dp(104));
-        frame.addView(zoomCol, zfLp);
+        zfLp.setMargins(0, 0, dp(10), dp(10));
+        mapBox.addView(zoomCol, zfLp);
+        col.addView(mapBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(220)));
 
-        // Bottom Storm Zone & PokéStop Beacon Card (matching 05 | FIELD RADAR!)
-        LinearLayout alertCard = new LinearLayout(this);
-        alertCard.setOrientation(LinearLayout.VERTICAL);
-        alertCard.setPadding(dp(14), dp(10), dp(14), dp(10));
-        alertCard.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_HOLO_CARD, d));
-        TextView a1 = new TextView(this);
-        a1.setText("⚡ STORM ZONE — KANTO SECTOR 3-A");
-        a1.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
-        a1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-        a1.setTextColor(0xFFFFD036);
-        TextView a2 = new TextView(this);
-        a2.setText("• POKÉSTOP BEACON — 180m\n• PEWTER GYM BEACON — 1.2km");
-        a2.setTypeface(Typeface.MONOSPACE);
-        a2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
-        a2.setTextColor(0xFFD6EAF8);
-        a2.setPadding(0, dp(3), 0, 0);
-        alertCard.addView(a1);
-        alertCard.addView(a2);
+        // Live GPS Actions Card
+        LinearLayout gpsCard = new LinearLayout(this);
+        gpsCard.setOrientation(LinearLayout.VERTICAL);
+        gpsCard.setPadding(dp(14), dp(12), dp(14), dp(12));
+        gpsCard.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_HOLO_CARD, d));
+        LinearLayout.LayoutParams gLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        gLp.topMargin = dp(10);
 
-        FrameLayout.LayoutParams afLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        afLp.gravity = Gravity.BOTTOM;
-        afLp.setMargins(dp(12), 0, dp(12), dp(12));
-        frame.addView(alertCard, afLp);
+        TextView gTitle = new TextView(this);
+        gTitle.setText("📍 LIVE GPS LOCATION SMS");
+        gTitle.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        gTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        gTitle.setTextColor(0xFF38D9F5);
+        gpsCard.addView(gTitle);
 
-        contentHost.addView(frame);
+        TextView gSub = new TextView(this);
+        gSub.setText(lastGpsSummary != null
+            ? "Locked Coordinates: " + lastGpsSummary + "\nTap SEND LOCATION to text a Google Maps link!"
+            : "Fetch your Galaxy S24 Ultra's real GPS coordinates and text a 1-tap Google Maps pin to anyone.");
+        gSub.setTypeface(Typeface.SANS_SERIF);
+        gSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        gSub.setTextColor(0xFFD6EAF8);
+        gSub.setPadding(0, dp(4), 0, dp(10));
+        gpsCard.addView(gSub);
+
+        LinearLayout gBtns = new LinearLayout(this);
+        gBtns.setOrientation(LinearLayout.HORIZONTAL);
+        TextView btnLock = makeDexPillButton("◎ LOCK MY GPS", 0xFF38D9F5, 0xFF0A1019, d);
+        btnLock.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                GbaSoundEngine.playMenuSelect(MainActivity.this);
+                fetchLiveGpsLocation();
+            }
+        });
+        LinearLayout.LayoutParams gb1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        gb1.rightMargin = dp(8);
+        gBtns.addView(btnLock, gb1);
+
+        TextView btnShare = makeDexPillButton("📤 SEND LOCATION", 0xFF2AE888, 0xFF0A1019, d);
+        btnShare.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                GbaSoundEngine.playSendChime(MainActivity.this);
+                if (TextUtils.isEmpty(lastGpsShareMsg)) {
+                    fetchLiveGpsLocation();
+                    if (TextUtils.isEmpty(lastGpsShareMsg)) return;
+                }
+                startQuickDispatch(lastGpsShareMsg);
+            }
+        });
+        gBtns.addView(btnShare, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        gpsCard.addView(gBtns);
+        col.addView(gpsCard, gLp);
+
+        // Quick Dispatch SMS Templates Card
+        LinearLayout tplCard = new LinearLayout(this);
+        tplCard.setOrientation(LinearLayout.VERTICAL);
+        tplCard.setPadding(dp(14), dp(12), dp(14), dp(12));
+        tplCard.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_DEX_CARD, d));
+        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tLp.topMargin = dp(10);
+
+        TextView tHdr = new TextView(this);
+        tHdr.setText("⚡ QUICK DISPATCH TEMPLATES (TAP TO SEND)");
+        tHdr.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        tHdr.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        tHdr.setTextColor(0xFFFFD036);
+        tHdr.setPadding(0, 0, 0, dp(6));
+        tplCard.addView(tHdr);
+
+        String[] templates = {
+            "📍 On my way! ETA about 15 mins.",
+            "✅ Just arrived safely!",
+            "📞 Busy right now — I'll call you back soon.",
+            "⚡ Running low on battery, texting from Pokédex Messenger!"
+        };
+        for (final String tpl : templates) {
+            addOptionRow(tplCard, tpl, d, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    GbaSoundEngine.playCursorMove(MainActivity.this);
+                    startQuickDispatch(tpl);
+                }
+            });
+        }
+        col.addView(tplCard, tLp);
+
+        sc.addView(col);
+        contentHost.addView(sc);
     }
 
-    // ==================== 06 | TRAINER ID (PROFILE) ====================
+    private void fetchLiveGpsLocation() {
+        boolean fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        boolean coarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        if (!fine && !coarse) {
+            requestPermissions(new String[] {
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            }, REQ_LOC_PERM);
+            return;
+        }
+        try {
+            LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+            Location best = null;
+            if (lm != null) {
+                for (String prov : lm.getProviders(true)) {
+                    Location loc = lm.getLastKnownLocation(prov);
+                    if (loc != null && (best == null || loc.getTime() > best.getTime())) {
+                        best = loc;
+                    }
+                }
+            }
+            if (best != null) {
+                double lat = best.getLatitude();
+                double lng = best.getLongitude();
+                lastGpsSummary = String.format(Locale.US, "%.5f, %.5f (±%.0fm)", lat, lng, best.getAccuracy());
+                lastGpsShareMsg = String.format(Locale.US,
+                    "📍 [DEX-OS LOCATION PING] Here is my current location: https://maps.google.com/?q=%.6f,%.6f", lat, lng);
+                GbaSoundEngine.playReceiveChime(this);
+                Toast.makeText(this, "GPS Locked: " + lastGpsSummary, Toast.LENGTH_SHORT).show();
+                renderMapTab();
+            } else {
+                Toast.makeText(this, "Turn on Location/GPS in Quick Panel and try Lock GPS again.", Toast.LENGTH_LONG).show();
+            }
+        } catch (Throwable e) {
+            Toast.makeText(this, "GPS error: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void startQuickDispatch(String draftMessage) {
+        pendingDispatchDraft = draftMessage;
+        Toast.makeText(this, "Pick a recipient to send this dispatch!", Toast.LENGTH_SHORT).show();
+        startActivityForResult(new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI), REQ_PICK_DISPATCH_TARGET);
+    }
+
+    // ==================== 05 | TRAINER ID: REAL STATS, DUAL-SIM PICKER & SIGNATURE ====================
     private void renderTrainerIdTab() {
-        float d = getResources().getDisplayMetrics().density;
+        final float d = getResources().getDisplayMetrics().density;
+        SmsRepository.SmsStats stats = SmsRepository.computeRealSmsStats(this);
+
         headerTitle.setText("TRAINER CARD");
-        headerSub.setText("// ID #10429 • DEX-OS v5.2 PROFILE");
+        headerSub.setText("// " + GbaPrefs.getTrainerName(this).toUpperCase(Locale.US) + " • " + stats.carrierName);
 
         ScrollView sc = new ScrollView(this);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(12), dp(12), dp(12), dp(20));
 
-        // Trainer Red Profile Card with Modern HD Portrait
+        // Editable Trainer Profile + Real S24 SMS Analytics Card
         LinearLayout idCard = new LinearLayout(this);
         idCard.setOrientation(LinearLayout.VERTICAL);
         idCard.setPadding(dp(14), dp(14), dp(14), dp(14));
@@ -720,93 +929,45 @@ public class MainActivity extends Activity {
 
         CircularAvatarView red = new CircularAvatarView(this);
         red.setAvatar(R.drawable.av_red, 0xFFE63946, true, 0xFF2AE888);
-        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(dp(64), dp(64));
-        rLp.rightMargin = dp(14);
+        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(dp(60), dp(60));
+        rLp.rightMargin = dp(12);
         idTop.addView(red, rLp);
 
         LinearLayout info = new LinearLayout(this);
         info.setOrientation(LinearLayout.VERTICAL);
         TextView n = new TextView(this);
-        n.setText("TRAINER RED");
+        n.setText(GbaPrefs.getTrainerName(this).toUpperCase(Locale.US));
         n.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
-        n.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        n.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f);
         n.setTextColor(0xFFFFFFFF);
         TextView rk = new TextView(this);
-        rk.setText("PALLET TOWN • KANTO\nRANK: ELITE CLASS IV");
+        rk.setText("CARRIER: " + stats.carrierName + " • " + (SmsRepository.isDefaultSmsApp(this) ? "DEFAULT SMS ✓" : "LINKED SMS"));
         rk.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
-        rk.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        rk.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
         rk.setTextColor(0xFF38D9F5);
         info.addView(n);
         info.addView(rk);
-        idTop.addView(info);
+        idTop.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView editNm = makeDexPillButton("✎ NAME", 0xFF193245, 0xFFFFD036, d);
+        editNm.setPadding(dp(9), dp(7), dp(9), dp(7));
+        editNm.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showEditTrainerNameDialog(); }
+        });
+        idTop.addView(editNm);
         idCard.addView(idTop);
 
-        // Pokédex Caught Progress Bar (matches 06 | TRAINER ID!)
-        TextView dexLbl = new TextView(this);
-        dexLbl.setText("POKÉDEX: 151 / 151 CAUGHT (100%)  •  151 SEEN");
-        dexLbl.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        dexLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
-        dexLbl.setTextColor(0xFFFFD036);
-        dexLbl.setPadding(0, dp(12), 0, dp(5));
-        idCard.addView(dexLbl);
-
-        LinearLayout dexBar = new LinearLayout(this);
-        dexBar.setBackgroundColor(0xFF1E2D3D);
-        View dexFill = new View(this);
-        dexFill.setBackgroundColor(0xFFFF6B1A);
-        dexBar.addView(dexFill, new LinearLayout.LayoutParams(0, dp(5), 1f));
-        idCard.addView(dexBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(5)));
+        // Real SMS Telemetry Stats Grid
+        TextView statTv = new TextView(this);
+        statTv.setText("REAL S24 TELEMETRY:   " + stats.totalReceived + " RECEIVED  •  " + stats.totalSent + " SENT  •  " + stats.threadCount + " CHATS");
+        statTv.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        statTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        statTv.setTextColor(0xFFFFD036);
+        statTv.setPadding(0, dp(12), 0, 0);
+        idCard.addView(statTv);
         col.addView(idCard);
 
-        // 4x2 Kanto Gym Badges + Battle Record Card
-        LinearLayout badgeBox = new LinearLayout(this);
-        badgeBox.setOrientation(LinearLayout.VERTICAL);
-        badgeBox.setPadding(dp(14), dp(12), dp(14), dp(12));
-        badgeBox.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_DEX_CARD, d));
-        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        bLp.topMargin = dp(10);
-
-        TextView bTitle = new TextView(this);
-        bTitle.setText("KANTO GYM BADGES");
-        bTitle.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
-        bTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-        bTitle.setTextColor(0xFF38D9F5);
-        bTitle.setPadding(0, 0, 0, dp(8));
-        badgeBox.addView(bTitle);
-
-        String[][] badges = {
-            { "BOULDER", "CASCADE", "THUNDER", "RAINBOW" },
-            { "SOUL", "MARSH", "VOLCANO", "EARTH" }
-        };
-        int[][] bColors = {
-            { 0xFF8E9AAF, 0xFF38D9F5, 0xFFFFD022, 0xFF2AE888 },
-            { 0xFFEC5C96, 0xFFB84AE0, 0xFFE63946, 0xFF38A852 }
-        };
-        for (int r = 0; r < 2; r++) {
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setPadding(0, dp(4), 0, dp(4));
-            for (int c = 0; c < 4; c++) {
-                TextView pill = makeTypePill("◆\n" + badges[r][c], bColors[r][c], d);
-                pill.setGravity(Gravity.CENTER);
-                pill.setPadding(dp(4), dp(8), dp(4), dp(8));
-                LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                if (c < 3) pLp.rightMargin = dp(6);
-                row.addView(pill, pLp);
-            }
-            badgeBox.addView(row);
-        }
-
-        TextView rec = new TextView(this);
-        rec.setText("BATTLE RECORD:   WINS: 248   •   LOSSES: 42   •   TRADES: 74");
-        rec.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        rec.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
-        rec.setTextColor(0xFFA8C0D6);
-        rec.setPadding(0, dp(10), 0, 0);
-        badgeBox.addView(rec);
-        col.addView(badgeBox, bLp);
-
-        // DEX CONFIGURATION & SYSTEM Card
+        // Messaging Controls (Dual-SIM Picker + Auto Signature + Audio + Default SMS + OTA)
         LinearLayout optCard = new LinearLayout(this);
         optCard.setOrientation(LinearLayout.VERTICAL);
         optCard.setPadding(dp(14), dp(12), dp(14), dp(14));
@@ -815,12 +976,26 @@ public class MainActivity extends Activity {
         oLp.topMargin = dp(10);
 
         TextView oTitle = new TextView(this);
-        oTitle.setText("DEX CONFIGURATION & SYSTEM");
+        oTitle.setText("MESSAGING & DEX-OS CONTROLS");
         oTitle.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
         oTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         oTitle.setTextColor(0xFF38D9F5);
-        oTitle.setPadding(0, 0, 0, dp(8));
+        oTitle.setPadding(0, 0, 0, dp(6));
         optCard.addView(oTitle);
+
+        int prefSub = GbaPrefs.getPreferredSimSubId(this);
+        String simLabel = "SYSTEM DEFAULT SIM";
+        for (SmsRepository.SimChoice scChoice : SmsRepository.getAvailableSims(this)) {
+            if (scChoice.subId == prefSub) simLabel = scChoice.label;
+        }
+        addOptionRow(optCard, "OUTGOING SIM: " + simLabel, d, new View.OnClickListener() {
+            @Override public void onClick(View v) { showSimPickerDialog(); }
+        });
+
+        boolean sigOn = GbaPrefs.isSignatureEnabled(this);
+        addOptionRow(optCard, "AUTO SMS SIGNATURE: " + (sigOn ? "ON (" + GbaPrefs.getSmsSignature(this) + ")" : "OFF"), d, new View.OnClickListener() {
+            @Override public void onClick(View v) { showSignatureDialog(); }
+        });
 
         final String[] speeds = { "INSTANT", "FAST", "TYPEWRITER" };
         addOptionRow(optCard, "AUDIO FEEDBACK: " + (GbaPrefs.isSfxEnabled(this) ? "ON" : "OFF"), d, new View.OnClickListener() {
@@ -836,13 +1011,6 @@ public class MainActivity extends Activity {
                 GbaSoundEngine.playCursorMove(MainActivity.this);
                 GbaPrefs.setTextSpeed(MainActivity.this, (GbaPrefs.getTextSpeed(MainActivity.this) + 1) % 3);
                 renderTrainerIdTab();
-            }
-        });
-        addOptionRow(optCard, "OPEN DEX CONTACTS DIRECTORY", d, new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                GbaSoundEngine.playMenuSelect(MainActivity.this);
-                activeTab = TAB_CONTACTS;
-                renderActiveTab();
             }
         });
         addOptionRow(optCard, "SET AS DEFAULT SMS APP", d, new View.OnClickListener() {
@@ -869,6 +1037,68 @@ public class MainActivity extends Activity {
         contentHost.addView(sc);
     }
 
+    private void showEditTrainerNameDialog() {
+        final EditText et = new EditText(this);
+        et.setText(GbaPrefs.getTrainerName(this));
+        et.setSingleLine(true);
+        new AlertDialog.Builder(this)
+            .setTitle("EDIT TRAINER NAME")
+            .setView(et)
+            .setPositiveButton("SAVE", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface dialog, int which) {
+                    GbaPrefs.setTrainerName(MainActivity.this, et.getText().toString());
+                    renderTrainerIdTab();
+                }
+            })
+            .setNegativeButton("CANCEL", null)
+            .show();
+    }
+
+    private void showSimPickerDialog() {
+        if (!SmsRepository.hasPhoneStatePermission(this)) {
+            requestPermissions(new String[] { Manifest.permission.READ_PHONE_STATE }, REQ_PERMS);
+            return;
+        }
+        final List<SmsRepository.SimChoice> sims = SmsRepository.getAvailableSims(this);
+        String[] labels = new String[sims.size()];
+        for (int i = 0; i < sims.size(); i++) labels[i] = sims.get(i).label;
+        new AlertDialog.Builder(this)
+            .setTitle("SELECT OUTGOING SMS SIM")
+            .setItems(labels, new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface dialog, int which) {
+                    GbaPrefs.setPreferredSimSubId(MainActivity.this, sims.get(which).subId);
+                    Toast.makeText(MainActivity.this, "Outgoing SMS set to: " + sims.get(which).label, Toast.LENGTH_SHORT).show();
+                    renderTrainerIdTab();
+                }
+            })
+            .show();
+    }
+
+    private void showSignatureDialog() {
+        final EditText et = new EditText(this);
+        et.setText(GbaPrefs.getSmsSignature(this));
+        et.setHint("e.g. — Sent via DEX-OS");
+        new AlertDialog.Builder(this)
+            .setTitle("AUTO SMS SIGNATURE")
+            .setMessage("Appends a short trainer signature to outgoing SMS.")
+            .setView(et)
+            .setPositiveButton("ENABLE & SAVE", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface dialog, int which) {
+                    GbaPrefs.setSmsSignature(MainActivity.this, et.getText().toString());
+                    GbaPrefs.setSignatureEnabled(MainActivity.this, true);
+                    renderTrainerIdTab();
+                }
+            })
+            .setNeutralButton("TURN OFF", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface dialog, int which) {
+                    GbaPrefs.setSignatureEnabled(MainActivity.this, false);
+                    renderTrainerIdTab();
+                }
+            })
+            .setNegativeButton("CANCEL", null)
+            .show();
+    }
+
     // ==================== DEX CONTACTS DIRECTORY ====================
     private void renderContactsTab() {
         float d = getResources().getDisplayMetrics().density;
@@ -890,7 +1120,7 @@ public class MainActivity extends Activity {
 
         if (!hasContacts) {
             wrap.addView(makePermissionCard("SYNC YOUR S24 ULTRA CONTACTS",
-                "Grant Contacts access to view and call your full Galaxy phonebook inside DEX-OS v5.2.", d));
+                "Grant Contacts access to view and call your full Galaxy phonebook inside DEX-OS.", d));
         }
 
         final ListView lv = new ListView(this);
@@ -1010,6 +1240,27 @@ public class MainActivity extends Activity {
         dlg.show();
     }
 
+    private LinearLayout makeEmptyInfoCard(String title, String desc, float d) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(16), dp(16), dp(16), dp(16));
+        card.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_DEX_CARD, d));
+        TextView t = new TextView(this);
+        t.setText(title);
+        t.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        t.setTextColor(0xFF2AE888);
+        TextView b = new TextView(this);
+        b.setText(desc);
+        b.setTypeface(Typeface.SANS_SERIF);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        b.setTextColor(0xFFA8C0D6);
+        b.setPadding(0, dp(4), 0, 0);
+        card.addView(t);
+        card.addView(b);
+        return card;
+    }
+
     private void addOptionRow(LinearLayout parent, String text, float d, View.OnClickListener click) {
         TextView btn = makeDexPillButton(text, 0xFF1A293B, 0xFFE8F4FC, d);
         btn.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
@@ -1018,18 +1269,6 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(6);
         parent.addView(btn, lp);
-    }
-
-    private TextView makeDexActionBtn(String text, int bg, int fg, float d) {
-        TextView tv = new TextView(this);
-        tv.setText(text);
-        tv.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
-        tv.setTextColor(fg);
-        tv.setGravity(Gravity.CENTER);
-        tv.setPadding(dp(8), dp(10), dp(8), dp(10));
-        tv.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_DEX_CARD, d, fg));
-        return tv;
     }
 
     private EditText makeDexSearchBar(String hint, float d) {
@@ -1110,7 +1349,7 @@ public class MainActivity extends Activity {
         i.putExtra("name", item.displayName);
         i.putExtra("subtitle", item.subtitle);
         i.putExtra("avatar", item.avatarResId);
-        i.putExtra("demo", GbaPrefs.isDemoMode(this) || (item.address != null && item.address.startsWith("KANTO_")));
+        i.putExtra("demo", item.address != null && item.address.startsWith("KANTO_"));
         startActivity(i);
     }
 
@@ -1120,6 +1359,7 @@ public class MainActivity extends Activity {
         perms.add(Manifest.permission.SEND_SMS);
         perms.add(Manifest.permission.RECEIVE_SMS);
         perms.add(Manifest.permission.READ_CONTACTS);
+        perms.add(Manifest.permission.READ_PHONE_STATE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             perms.add(Manifest.permission.POST_NOTIFICATIONS);
         }
@@ -1161,7 +1401,7 @@ public class MainActivity extends Activity {
         pickBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 GbaSoundEngine.playCursorMove(MainActivity.this);
-                startActivityForResult(new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI), REQ_PICK_CONTACT);
+                startActivityForResult(new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI), REQ_PICK_CONTACT_NEW);
             }
         });
         box.addView(pickBtn, pLp);
@@ -1192,25 +1432,56 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQ_PERMS) renderActiveTab();
+        if (requestCode == REQ_PERMS) {
+            renderActiveTab();
+        } else if (requestCode == REQ_LOC_PERM) {
+            fetchLiveGpsLocation();
+        }
     }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQ_PICK_CONTACT && resultCode == RESULT_OK && data != null && data.getData() != null) {
+        if (resultCode != RESULT_OK || data == null) {
+            if (requestCode == REQ_DEFAULT_SMS) renderActiveTab();
+            return;
+        }
+        if (data.getData() != null && (requestCode == REQ_PICK_CONTACT_NEW || requestCode == REQ_PICK_VIP_CONTACT || requestCode == REQ_PICK_DISPATCH_TARGET)) {
             Cursor c = null;
             try {
-                c = getContentResolver().query(data.getData(), new String[] { ContactsContract.CommonDataKinds.Phone.NUMBER }, null, null, null);
-                if (c != null && c.moveToFirst() && activeNewNumberInput != null) {
-                    activeNewNumberInput.setText(c.getString(0));
+                c = getContentResolver().query(data.getData(), new String[] {
+                    ContactsContract.CommonDataKinds.Phone.NUMBER,
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
+                }, null, null, null);
+                if (c != null && c.moveToFirst()) {
+                    String num = c.getString(0);
+                    String name = c.getString(1);
+                    if (TextUtils.isEmpty(name)) name = num;
+                    if (requestCode == REQ_PICK_CONTACT_NEW && activeNewNumberInput != null) {
+                        activeNewNumberInput.setText(num);
+                    } else if (requestCode == REQ_PICK_VIP_CONTACT && pendingVipSlot >= 0) {
+                        GbaPrefs.setVipSlot(this, pendingVipSlot, name, num);
+                        pendingVipSlot = -1;
+                        GbaSoundEngine.playSendChime(this);
+                        renderPartyTab();
+                    } else if (requestCode == REQ_PICK_DISPATCH_TARGET && !TextUtils.isEmpty(pendingDispatchDraft)) {
+                        String draft = pendingDispatchDraft;
+                        pendingDispatchDraft = null;
+                        GbaPrefs.setDemoMode(this, false);
+                        Intent ci = new Intent(this, ChatActivity.class);
+                        ci.putExtra("address", num);
+                        ci.putExtra("name", name);
+                        ci.putExtra("subtitle", num);
+                        ci.putExtra("avatar", SmsRepository.pickAvatarForAddress(num));
+                        ci.putExtra("demo", false);
+                        ci.putExtra(ChatActivity.EXTRA_DRAFT_TEXT, draft);
+                        startActivity(ci);
+                    }
                 }
             } catch (Throwable ignored) {
             } finally {
                 if (c != null) c.close();
             }
-        } else if (requestCode == REQ_DEFAULT_SMS) {
-            renderActiveTab();
         }
     }
 

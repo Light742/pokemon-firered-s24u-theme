@@ -1,16 +1,22 @@
 package com.firered.pokecomm;
 
 import android.Manifest;
+import android.app.PendingIntent;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.ContactsContract;
 import android.provider.Telephony;
+import android.telephony.PhoneNumberUtils;
 import android.telephony.SmsManager;
+import android.telephony.SubscriptionInfo;
+import android.telephony.SubscriptionManager;
+import android.telephony.TelephonyManager;
 import android.text.TextUtils;
 
 import java.text.SimpleDateFormat;
@@ -27,6 +33,14 @@ import java.util.Map;
 public final class SmsRepository {
 
     public static final String ACTION_SMS_UPDATED = "com.firered.pokecomm.SMS_UPDATED";
+    public static final String ACTION_SMS_SENT = "com.firered.pokecomm.SMS_SENT_STATUS";
+    public static final String ACTION_SMS_DELIVERED = "com.firered.pokecomm.SMS_DELIVERED_STATUS";
+
+    public static final int STATUS_NONE = 0;
+    public static final int STATUS_SENDING = 1;
+    public static final int STATUS_SENT = 2;
+    public static final int STATUS_DELIVERED = 3;
+    public static final int STATUS_FAILED = 4;
 
     public static final class ThreadItem {
         public String address;
@@ -45,6 +59,22 @@ public final class SmsRepository {
         public long timestamp;
         public boolean outgoing;
         public boolean animateNew;
+        public int deliveryStatus = STATUS_NONE;
+        public String errorDetail = null;
+        public Uri providerUri = null;
+    }
+
+    public static final class SmsStats {
+        public int totalReceived;
+        public int totalSent;
+        public int unreadCount;
+        public int threadCount;
+        public String carrierName;
+    }
+
+    public static final class SimChoice {
+        public int subId;
+        public String label;
     }
 
     private static final Map<String, List<MessageItem>> DEMO_THREADS = new LinkedHashMap<>();
@@ -62,6 +92,10 @@ public final class SmsRepository {
 
     public static boolean hasReadContactsPermission(Context ctx) {
         return ctx.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    public static boolean hasPhoneStatePermission(Context ctx) {
+        return ctx.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED;
     }
 
     public static boolean isDefaultSmsApp(Context ctx) {
@@ -97,6 +131,122 @@ public final class SmsRepository {
             return new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(ts));
         }
         return new SimpleDateFormat("MMM d", Locale.getDefault()).format(new Date(ts));
+    }
+
+    public static List<SimChoice> getAvailableSims(Context ctx) {
+        List<SimChoice> out = new ArrayList<>();
+        SimChoice sys = new SimChoice();
+        sys.subId = -1;
+        sys.label = "SYSTEM DEFAULT SIM";
+        out.add(sys);
+
+        if (hasPhoneStatePermission(ctx)) {
+            try {
+                SubscriptionManager sm = (SubscriptionManager) ctx.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
+                if (sm != null) {
+                    List<SubscriptionInfo> list = sm.getActiveSubscriptionInfoList();
+                    if (list != null) {
+                        for (SubscriptionInfo si : list) {
+                            SimChoice sc = new SimChoice();
+                            sc.subId = si.getSubscriptionId();
+                            CharSequence name = si.getDisplayName();
+                            CharSequence carrier = si.getCarrierName();
+                            sc.label = "SIM " + (si.getSimSlotIndex() + 1) + ": "
+                                + (!TextUtils.isEmpty(carrier) ? carrier : (!TextUtils.isEmpty(name) ? name : "Active"));
+                            out.add(sc);
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return out;
+    }
+
+    public static SmsManager resolveSmsManager(Context ctx) {
+        int subId = GbaPrefs.getPreferredSimSubId(ctx);
+        if (subId < 0) {
+            subId = SubscriptionManager.getDefaultSmsSubscriptionId();
+        }
+        // Fallback: on Dual-SIM Samsung S24 Ultra, defaultSmsSubscriptionId can be INVALID (-1) when set to "Ask always"
+        if (subId < 0 && hasPhoneStatePermission(ctx)) {
+            try {
+                SubscriptionManager subMgr = (SubscriptionManager) ctx.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
+                if (subMgr != null) {
+                    List<SubscriptionInfo> active = subMgr.getActiveSubscriptionInfoList();
+                    if (active != null && !active.isEmpty()) {
+                        subId = active.get(0).getSubscriptionId();
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            SmsManager base = ctx.getSystemService(SmsManager.class);
+            if (base != null && subId >= 0) {
+                try {
+                    return base.createForSubscriptionId(subId);
+                } catch (Throwable ignored) {
+                }
+            }
+            if (base != null) return base;
+        }
+        if (subId >= 0) {
+            try {
+                return SmsManager.getSmsManagerForSubscriptionId(subId);
+            } catch (Throwable ignored) {
+            }
+        }
+        return SmsManager.getDefault();
+    }
+
+    public static String getCarrierName(Context ctx) {
+        try {
+            TelephonyManager tm = (TelephonyManager) ctx.getSystemService(Context.TELEPHONY_SERVICE);
+            if (tm != null && !TextUtils.isEmpty(tm.getNetworkOperatorName())) {
+                return tm.getNetworkOperatorName().toUpperCase(Locale.US);
+            }
+        } catch (Throwable ignored) {
+        }
+        return "KANTO NET";
+    }
+
+    public static SmsStats computeRealSmsStats(Context ctx) {
+        SmsStats st = new SmsStats();
+        st.carrierName = getCarrierName(ctx);
+        if (!hasReadSmsPermission(ctx)) return st;
+
+        Map<String, Boolean> uniqueThreads = new HashMap<>();
+        Cursor c = null;
+        try {
+            c = ctx.getContentResolver().query(
+                Telephony.Sms.CONTENT_URI,
+                new String[] { Telephony.Sms.ADDRESS, Telephony.Sms.TYPE, Telephony.Sms.READ },
+                null, null, Telephony.Sms.DATE + " DESC"
+            );
+            if (c != null) {
+                int scanned = 0;
+                while (c.moveToNext() && scanned < 1500) {
+                    scanned++;
+                    String addr = c.getString(0);
+                    int type = c.getInt(1);
+                    int read = c.getInt(2);
+                    if (!TextUtils.isEmpty(addr)) uniqueThreads.put(normalizeAddress(addr), Boolean.TRUE);
+                    if (type == Telephony.Sms.MESSAGE_TYPE_INBOX) {
+                        st.totalReceived++;
+                        if (read == 0) st.unreadCount++;
+                    } else if (type == Telephony.Sms.MESSAGE_TYPE_SENT) {
+                        st.totalSent++;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) c.close();
+        }
+        st.threadCount = uniqueThreads.size();
+        return st;
     }
 
     private static synchronized void ensureDemoData() {
@@ -147,6 +297,7 @@ public final class SmsRepository {
             m.outgoing = (Boolean) row[0];
             m.body = (String) row[1];
             m.timestamp = (Long) row[2];
+            m.deliveryStatus = m.outgoing ? STATUS_DELIVERED : STATUS_NONE;
             list.add(m);
             meta.snippet = m.body;
             meta.timestamp = m.timestamp;
@@ -160,8 +311,7 @@ public final class SmsRepository {
             ensureDemoData();
             List<ThreadItem> out = new ArrayList<>(DEMO_META.values());
             Collections.sort(out, new Comparator<ThreadItem>() {
-                @Override
-                public int compare(ThreadItem a, ThreadItem b) {
+                @Override public int compare(ThreadItem a, ThreadItem b) {
                     return Long.compare(b.timestamp, a.timestamp);
                 }
             });
@@ -180,13 +330,11 @@ public final class SmsRepository {
             c = cr.query(
                 Telephony.Sms.CONTENT_URI,
                 new String[] { Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.READ },
-                null,
-                null,
-                Telephony.Sms.DATE + " DESC"
+                null, null, Telephony.Sms.DATE + " DESC"
             );
             if (c != null) {
                 int scanned = 0;
-                while (c.moveToNext() && scanned < 600) {
+                while (c.moveToNext() && scanned < 700) {
                     scanned++;
                     String addr = c.getString(0);
                     if (TextUtils.isEmpty(addr)) continue;
@@ -200,7 +348,7 @@ public final class SmsRepository {
                         ThreadItem ti = new ThreadItem();
                         ti.address = addr;
                         ti.displayName = resolveContactName(ctx, addr, nameCache);
-                        ti.subtitle = addr.equals(ti.displayName) ? "KANTO SMS" : addr;
+                        ti.subtitle = addr.equals(ti.displayName) ? "S24 SMS" : addr;
                         ti.snippet = body == null ? "" : body;
                         ti.timestamp = date;
                         ti.unreadCount = (read == 0) ? 1 : 0;
@@ -236,14 +384,12 @@ public final class SmsRepository {
         try {
             c = ctx.getContentResolver().query(
                 Telephony.Sms.CONTENT_URI,
-                new String[] { Telephony.Sms._ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE },
-                null,
-                null,
-                Telephony.Sms.DATE + " DESC"
+                new String[] { Telephony.Sms._ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE, Telephony.Sms.STATUS },
+                null, null, Telephony.Sms.DATE + " DESC"
             );
             if (c != null) {
                 int scanned = 0;
-                while (c.moveToNext() && scanned < 800 && list.size() < 120) {
+                while (c.moveToNext() && scanned < 900 && list.size() < 120) {
                     scanned++;
                     String rowAddr = c.getString(1);
                     if (TextUtils.isEmpty(rowAddr)) continue;
@@ -255,9 +401,23 @@ public final class SmsRepository {
                     m.body = c.getString(2);
                     m.timestamp = c.getLong(3);
                     int type = c.getInt(4);
+                    int status = c.getInt(5);
                     m.outgoing = (type == Telephony.Sms.MESSAGE_TYPE_SENT
                         || type == Telephony.Sms.MESSAGE_TYPE_OUTBOX
-                        || type == Telephony.Sms.MESSAGE_TYPE_QUEUED);
+                        || type == Telephony.Sms.MESSAGE_TYPE_QUEUED
+                        || type == Telephony.Sms.MESSAGE_TYPE_FAILED);
+
+                    if (m.outgoing) {
+                        if (type == Telephony.Sms.MESSAGE_TYPE_FAILED) {
+                            m.deliveryStatus = STATUS_FAILED;
+                        } else if (type == Telephony.Sms.MESSAGE_TYPE_OUTBOX || type == Telephony.Sms.MESSAGE_TYPE_QUEUED) {
+                            m.deliveryStatus = STATUS_SENDING;
+                        } else if (status == Telephony.Sms.STATUS_COMPLETE) {
+                            m.deliveryStatus = STATUS_DELIVERED;
+                        } else {
+                            m.deliveryStatus = STATUS_SENT;
+                        }
+                    }
                     list.add(m);
                 }
             }
@@ -269,7 +429,17 @@ public final class SmsRepository {
         return list;
     }
 
-    public static synchronized MessageItem sendMessage(Context ctx, String address, String body, boolean demoMode) throws Exception {
+    /**
+     * Sends an SMS with real Samsung S24 Ultra Dual-SIM resolution and real-time
+     * SENDING -> SENT -> DELIVERED / FAILED PendingIntent broadcast callbacks!
+     */
+    public static synchronized MessageItem sendMessageWithStatus(Context ctx, String address, String rawBody, boolean demoMode) throws Exception {
+        String body = rawBody;
+        if (!demoMode && GbaPrefs.isSignatureEnabled(ctx)) {
+            String sig = GbaPrefs.getSmsSignature(ctx);
+            if (!TextUtils.isEmpty(sig)) body = rawBody + "\n" + sig;
+        }
+
         MessageItem m = new MessageItem();
         m.id = ++demoIdSeq;
         m.address = address;
@@ -277,6 +447,7 @@ public final class SmsRepository {
         m.timestamp = System.currentTimeMillis();
         m.outgoing = true;
         m.animateNew = true;
+        m.deliveryStatus = STATUS_SENDING;
 
         if (demoMode || (address != null && address.startsWith("KANTO_"))) {
             ensureDemoData();
@@ -301,36 +472,83 @@ public final class SmsRepository {
         }
 
         if (!hasSendSmsPermission(ctx)) {
-            throw new SecurityException("SEND_SMS permission not granted");
+            throw new SecurityException("SEND_SMS permission is required");
         }
 
-        SmsManager sm;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            sm = ctx.getSystemService(SmsManager.class);
-        } else {
-            sm = SmsManager.getDefault();
-        }
-        ArrayList<String> parts = sm.divideMessage(body);
-        if (parts.size() > 1) {
-            sm.sendMultipartTextMessage(address, null, parts, null, null);
-        } else {
-            sm.sendTextMessage(address, null, body, null, null);
+        String dialDest = PhoneNumberUtils.stripSeparators(address == null ? "" : address.trim());
+        if (TextUtils.isEmpty(dialDest)) {
+            throw new IllegalArgumentException("Invalid destination number: " + address);
         }
 
-        // Write sent message into system SMS provider if we are the Default SMS App
+        // If we are the Default SMS app, insert into OUTBOX first so system DB reflects SENDING state immediately
         if (isDefaultSmsApp(ctx)) {
             try {
                 ContentValues cv = new ContentValues();
-                cv.put(Telephony.Sms.ADDRESS, address);
+                cv.put(Telephony.Sms.ADDRESS, dialDest);
                 cv.put(Telephony.Sms.BODY, body);
                 cv.put(Telephony.Sms.DATE, m.timestamp);
                 cv.put(Telephony.Sms.READ, 1);
-                cv.put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT);
-                ctx.getContentResolver().insert(Telephony.Sms.Sent.CONTENT_URI, cv);
+                cv.put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_OUTBOX);
+                cv.put(Telephony.Sms.STATUS, Telephony.Sms.STATUS_PENDING);
+                m.providerUri = ctx.getContentResolver().insert(Telephony.Sms.Outbox.CONTENT_URI, cv);
             } catch (Throwable ignored) {
             }
         }
+
+        int piFlags = PendingIntent.FLAG_UPDATE_CURRENT
+            | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? PendingIntent.FLAG_MUTABLE : 0);
+
+        Intent sentIntent = new Intent(ACTION_SMS_SENT);
+        sentIntent.setPackage(ctx.getPackageName());
+        sentIntent.putExtra("msg_id", m.id);
+        if (m.providerUri != null) sentIntent.putExtra("provider_uri", m.providerUri.toString());
+
+        Intent delivIntent = new Intent(ACTION_SMS_DELIVERED);
+        delivIntent.setPackage(ctx.getPackageName());
+        delivIntent.putExtra("msg_id", m.id);
+        if (m.providerUri != null) delivIntent.putExtra("provider_uri", m.providerUri.toString());
+
+        int reqBase = (int) (m.id & 0x7FFF);
+        PendingIntent sentPi = PendingIntent.getBroadcast(ctx, reqBase * 2, sentIntent, piFlags);
+        PendingIntent delivPi = PendingIntent.getBroadcast(ctx, reqBase * 2 + 1, delivIntent, piFlags);
+
+        SmsManager sm = resolveSmsManager(ctx);
+        ArrayList<String> parts = sm.divideMessage(body);
+        if (parts.size() > 1) {
+            ArrayList<PendingIntent> sentList = new ArrayList<>();
+            ArrayList<PendingIntent> delivList = new ArrayList<>();
+            for (int i = 0; i < parts.size(); i++) {
+                sentList.add(i == parts.size() - 1 ? sentPi : null);
+                delivList.add(i == parts.size() - 1 ? delivPi : null);
+            }
+            sm.sendMultipartTextMessage(dialDest, null, parts, sentList, delivList);
+        } else {
+            sm.sendTextMessage(dialDest, null, body, sentPi, delivPi);
+        }
         return m;
+    }
+
+    public static void updateProviderStatus(Context ctx, String uriStr, int newType, int newStatus) {
+        if (TextUtils.isEmpty(uriStr) || !isDefaultSmsApp(ctx)) return;
+        try {
+            ContentValues cv = new ContentValues();
+            if (newType > 0) cv.put(Telephony.Sms.TYPE, newType);
+            cv.put(Telephony.Sms.STATUS, newStatus);
+            ctx.getContentResolver().update(Uri.parse(uriStr), cv, null, null);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static String describeSmsError(int resultCode) {
+        switch (resultCode) {
+            case SmsManager.RESULT_ERROR_NO_SERVICE: return "No cellular signal";
+            case SmsManager.RESULT_ERROR_RADIO_OFF: return "Airplane mode / Radio off";
+            case SmsManager.RESULT_ERROR_NULL_PDU: return "Invalid PDU format";
+            case SmsManager.RESULT_ERROR_SHORT_CODE_NEVER_ALLOWED:
+            case SmsManager.RESULT_ERROR_SHORT_CODE_NOT_ALLOWED: return "Carrier blocked shortcode";
+            case SmsManager.RESULT_ERROR_GENERIC_FAILURE: return "Carrier rejected (check load/SIM)";
+            default: return "Error code " + resultCode;
+        }
     }
 
     public static synchronized MessageItem generateDemoReply(String address, String userMsg) {

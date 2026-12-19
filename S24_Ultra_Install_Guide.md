@@ -4,7 +4,7 @@ Welcome to your custom **Pokémon FireRed All-in-One Theme Pack**, crafted speci
 
 ## Fastest Way: Install the Single All-in-One APK (`Pokemon_FireRed_S24Ultra_AllInOne.apk`)
 
-You only need **ONE file** on your phone: **`Pokemon_FireRed_S24Ultra_AllInOne.apk`** (`v4.0 — DEX-OS v5.2 Edition`, signed Android 15 APK).
+You only need **ONE file** on your phone: **`Pokemon_FireRed_S24Ultra_AllInOne.apk`** (`v4.3-DexOS-Pro`, Build #11, signed Android 15 APK).
 
 1. Transfer **`Pokemon_FireRed_S24Ultra_AllInOne.apk`** to your Galaxy S24 Ultra (Quick Share, USB-C, or Google Drive) and tap it in **My Files** to install *(enable "Install unknown apps" for My Files if prompted)*.
 2. Open **`FireRed Theme Setup`** from your Apps screen and tap **`⚡ APPLY FULL FIRERED THEME NOW`**:
@@ -24,13 +24,13 @@ You only need **ONE file** on your phone: **`Pokemon_FireRed_S24Ultra_AllInOne.a
      - **Jigglypuff** → Sound / Vibrate *(direct 1-tap toggle!)*
      - **Poliwhirl** → Auto-Rotate *(Hypnosis Swirl)*
      - *Quick Panel FireRed Colors (Theme Park → Quick Panel):* Panel BG `#140E14`, Cards `#261820`, Active Tile `#D92B2B`, Sliders `#FFB703`, Glow `#FF6B1A`.
-   - **Modern Pokédex Messenger & Contacts (`DEX-OS v5.2` — Replaces Old GBA App!):**
+   - **Modern Pokédex Messenger & Contacts (`DEX-OS v5.2 Pro` — Real S24 Dual-SIM SMS + Upgraded Utility Tabs!):**
      - **`01 | DEX INBOX`:** Brushed crimson Pokédex header, live search bar, modern HD circular Kanto Trainer avatars (`Red`, `Prof. Oak`, `Misty`, `Rival Blue`) with glowing online status rings, crimson unread pills, and 1-tap `KANTO` ↔ `S24 SMS` switching.
-     - **`02 | DEX CHAT`:** Quick-switch trainer strip at top, inline circular avatars, glowing Holo-Cyan outgoing bubbles, interactive **`⚡ DEX`** Holographic Gen 1 Stat Cards (with live HP/ATK/DEF/SPD cyan bars!), amber Field Alert strip, and `"Transmit message..."` composer with Poké Ball send button.
-     - **`03 | DEX SCANNER (Live AR)`:** Animated rotating holographic cyan reticle scanning Gen 1 Pokémon with `CALIBRATE`, `LOCK TARGET`, and `CAPTURE SIM`.
-     - **`04 | TRAINER PARTY`:** 6-Mon Gen 1 Team Roster (`Charizard`, `Pikachu`, `Squirtle`, `Alakazam`, `Mew`, `Meowth`) with dual type badges, HP bars, `✚ HEAL TEAM`, and `📊 STAT SUMMARY`.
-     - **`05 | FIELD RADAR (Map)`:** Interactive dark-teal Kanto tactical radar map with pulsing crimson Alpha beacon, `YOU (TRAINER)` pin, compass rose, `+`/`-` zoom, and Storm Zone beacons.
-     - **`06 | TRAINER ID` & `DEX CONTACTS`:** Trainer Red ID Card with 151/151 Pokédex bar, 8 Kanto Gym Badges, Battle Record, DEX System settings, plus dedicated **`Pokédex Contacts`** launcher syncing your real S24 Ultra phonebook with 1-tap Call & Dex Chat!
+     - **`02 | DEX CHAT`:** Quick-switch trainer strip at top, inline circular avatars, glowing Holo-Cyan outgoing bubbles with **live S24-style SMS delivery statuses** (`⏳ SENDING...` → `✓ SENT` → `✓✓ DELIVERED`, or `✕ FAILED (carrier reason) • TAP TO RETRY`), Dual-SIM routing, inline `SEND_SMS` permission prompt, interactive **`⚡ DEX`** Holographic Gen 1 Stat Cards, and `"Transmit message..."` composer with Poké Ball send button.
+     - **`03 | DEX SCANNER (OTP Vault & Spam Shield)`:** Compact animated cyan reticle HUD + live inbox scanner for **1-tap OTP extraction/copy** (GCash, banks, logins) and **Team Rocket Spam/Phishing Shield** flagging suspicious links & scam messages.
+     - **`04 | VIP PARTY (6-Slot Speed Dial)`:** Pin up to **6 real S24 VIP contacts** paired with Gen 1 partner icons (`Charizard`, `Pikachu`, `Squirtle`, `Alakazam`, `Mew`, `Meowth`) for instant 1-tap `📞` Call, `💬` Chat, or `✎` Edit.
+     - **`05 | FIELD RADAR (Live GPS Share & Quick Dispatch)`:** Tactical Kanto radar HUD with **`◎ LOCK MY GPS`** (real S24 GPS coordinates), **`📤 SEND LOCATION`** (texts a clickable Google Maps link directly to any contact), and 4 one-tap **Quick Dispatch SMS templates**!
+     - **`06 | TRAINER ID (Profile, Real Stats & SIM Controls)`:** Editable Trainer Name, real S24 SMS stats (Received / Sent / Chats / Carrier), **Dual-SIM Outgoing SIM Picker**, **Auto SMS Signature** toggle/editor, Audio/Text Reveal, Default SMS App, Check OTA Updates, & FireRed Theme Setup jump, plus dedicated **`Pokédex Contacts`** launcher!
    - **DEX-OS Over-The-Air Auto-Updater (Built-in!):**
      - Automatically checks your hosted **`update.json`** feed whenever users open `FireRed Theme Setup` or `Pokédex Messenger` (12-hour cooldown + instant manual **`CHECK NOW`** button).
      - When you publish a higher `versionCode`, users receive both an **Android Update Notification** and an **in-app Update Request Dialog** with release notes, live download progress, automatic **SHA-256 checksum verification**, and 1-tap launch into Samsung's native Package Installer (preserving all their data & settings!).
