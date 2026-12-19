@@ -1,8 +1,8 @@
 {
-    "versionCode":  18,
-    "versionName":  "5.0-DexOS-Neon",
+    "versionCode":  19,
+    "versionName":  "5.1-DexOS-MegaX",
     "apkUrl":  "https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest/download/Pokemon_FireRed_S24Ultra_AllInOne.apk",
-    "releaseNotes":  "- NEW CINEMATIC NEON POKE BALL VIDEO TRANSITION: Uses your custom reference video trimmed cleanly (zero baked clock/dock frames!) as a buttery 48-frame bidirectional scrubber (pba_00..47.jpg, only +719 KB!)\n- Swipe UP plays forward (silk ribbon sweep -\u003e neon rim trace -\u003e god-rays -\u003e pulsing plasma core!)\n- Swipe DOWN / Close plays smoothly IN REVERSE right back to the crisp FireRed wallpaper\n- CHARMELEON SPRINT CYCLE FIXED: Replaced the duplicate frame with a distinct 4-pose animation arc (Contact A -\u003e High-Knee Leap -\u003e Wide-Arm Reach -\u003e Roaring Drive) with clean dark-background alpha\n- Verified live with zero crashes on Android 15 (API 35) emulator!",
+    "releaseNotes":  "- NEW 60-FRAME EVOLUTION ANIMATION (4x15): Full 15-frame animations for Charmander, Charmeleon, Charizard, and Mega Charizard X!\n- EQUAL 25% SCROLL SHARES: Scroll length across the app list is split evenly (0-25% Charmander | 25-50% Charmeleon | 50-75% Charizard | 75-100% Charizard X) with a 4-segment color-coded arc \u0026 live stage indicator\n- GLOWING RED POKE BALL RELEASE FLASH: Crossing any 25% boundary lights up the outgoing Pokemon silhouette in glowing Pokeball red, emits a light beam \u0026 shockwave ring, and materializes the next Pokemon from a glowing red silhouette into full HD color!\n- Includes the 48-frame neon-cyan Poke Ball video swipe-up/down transition \u0026 verified zero crashes on Android 15 (API 35) emulator!",
     "mandatory":  false,
-    "sha256":  "fcc116fa98b9c724eeab078bf438105879b3d980b2f65dcb9b1823c59d3f0486"
+    "sha256":  "74e3e681be6d799514fa447fd8c4f7a29c878e6c19923f649938e669d202448a"
 }

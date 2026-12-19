@@ -2,9 +2,9 @@
 
 All-in-one Pokémon FireRed & Gen 1 Kanto customization suite built specifically for the **Samsung Galaxy S24 Ultra** (QHD+ `1440 × 3120`, One UI 6.1 / One UI 7, Android 15).
 
-## Download Latest All-in-One APK (`v5.0-DexOS-Neon` • Build #18)
+## Download Latest All-in-One APK (`v5.1-DexOS-MegaX` • Build #19)
 
-- **Latest Release Page:** [v5.0-DexOS-Neon (Build #18)](https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest)
+- **Latest Release Page:** [v5.1-DexOS-MegaX (Build #19)](https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest)
 - **Direct Latest APK:** [Download `Pokemon_FireRed_S24Ultra_AllInOne.apk`](https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest/download/Pokemon_FireRed_S24Ultra_AllInOne.apk)
 - **Live OTA Update Feed:** [`update.json`](https://raw.githubusercontent.com/Light742/pokemon-firered-s24u-theme/main/update.json)
 
@@ -30,7 +30,7 @@ All-in-one Pokémon FireRed & Gen 1 Kanto customization suite built specifically
 6. **Built-In `FireRed Home` Launcher (`v5.0-DexOS-Neon` — Optional & Reversible!):**
    - **Cinematic Neon-Cyan Poké Ball Video Swipe Transition:** Custom 48-frame reference-video scrubber (`pba_00..47.jpg`, trimmed cleanly with zero baked clock/dock frames, only `+719 KB`) — swipe UP plays forward (silk ribbon sweep → neon rim trace → god-rays → pulsing plasma core!), swipe DOWN/Back plays smoothly **in reverse** back to the crisp FireRed wallpaper!
    - **Vertical App List + Rotating Poké Ball Wheel:** All installed S24 apps (auto-themed with all 24 custom FireRed icons!) paired with a spinning 3D FireRed Poké Ball wheel & A–Z scrubber over a translucent neon scrim.
-   - **Dynamic Evolution Runner (`Option C`) — Upgraded Charmeleon Cycle:** Runs clockwise/counterclockwise on top of the Poké Ball based on scroll direction — **Charmander** (idle/slow) → **Charmeleon** (medium, upgraded 4 distinct poses: Contact A → High-Knee Leap → Wide-Arm Reach → Roaring Drive) → **Charizard** (fast fling)!
+   - **60-Frame Evolution Runner + Glowing Red Poké Ball Release (`v5.1-DexOS-MegaX`):** Full **15-frame transparent animations** for each stage, evenly split across **25% each of the total app-list scroll length**: `0–25%` **Charmander** → `25–50%` **Charmeleon** → `50–75%` **Charizard** → `75–100%` **Mega Charizard X** (blue flames!), with a 4-segment color-coded arc! Crossing any 25% boundary lights the Pokémon silhouette in glowing Poké Ball red under a light beam + shockwave ring and materializes the next Pokémon from a glowing red silhouette into full HD color!
 7. **Built-In Over-The-Air Auto-Updater:** Checks `update.json` automatically, verifies SHA-256 integrity, and updates seamlessly in place.
 
 ---

@@ -395,8 +395,13 @@ public class FireRedHomeActivity extends Activity {
                 lastFirstVisible = firstVisibleItem;
                 lastFirstChildTop = topY;
 
+                float rowFrac = 0f;
+                if (topChild != null && topChild.getHeight() > 0) {
+                    int rowStep = topChild.getHeight() + dp(6);
+                    rowFrac = Math.max(0f, Math.min(1f, (-topChild.getTop()) / (float) rowStep));
+                }
                 int maxFirst = Math.max(1, totalItemCount - Math.max(1, visibleItemCount));
-                float frac = Math.max(0f, Math.min(1f, firstVisibleItem / (float) maxFirst));
+                float frac = Math.max(0f, Math.min(1f, (firstVisibleItem + rowFrac) / (float) maxFirst));
                 String letter = (firstVisibleItem >= 0 && firstVisibleItem < filteredApps.size())
                     ? filteredApps.get(firstVisibleItem).firstLetter() : "A";
                 scrollWheel.onListScrolled(dy, frac, letter);
@@ -410,8 +415,9 @@ public class FireRedHomeActivity extends Activity {
             @Override
             public void onScrubFraction(float fraction01) {
                 if (filteredApps.isEmpty()) return;
-                int target = Math.max(0, Math.min(filteredApps.size() - 1,
-                    Math.round(fraction01 * (filteredApps.size() - 1))));
+                int visCount = Math.max(1, appListView.getLastVisiblePosition() - appListView.getFirstVisiblePosition() + 1);
+                int maxFirst = Math.max(0, filteredApps.size() - visCount);
+                int target = Math.max(0, Math.min(maxFirst, Math.round(fraction01 * maxFirst)));
                 appListView.setSelection(target);
             }
         });
@@ -502,6 +508,7 @@ public class FireRedHomeActivity extends Activity {
     protected void onDestroy() {
         super.onDestroy();
         if (glowView != null) glowView.releaseBitmaps();
+        if (scrollWheel != null) scrollWheel.releaseBitmaps();
     }
 
     private void applyDrawerProgress(float p) {

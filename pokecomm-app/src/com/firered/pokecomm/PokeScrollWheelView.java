@@ -1,10 +1,15 @@
 package com.firered.pokecomm;
 
 import android.content.Context;
+import android.content.res.AssetManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -13,15 +18,23 @@ import android.graphics.Typeface;
 import android.view.MotionEvent;
 import android.view.View;
 
+import java.io.InputStream;
+import java.util.Locale;
+
 /**
- * Right-side Interactive Poké Ball Scroll Wheel + Running Dynamic Evolution Companion!
- *   - Scroll down -> Poké Ball rotates CLOCKWISE, runner faces RIGHT and runs forward
- *   - Scroll up   -> Poké Ball rotates COUNTERCLOCKWISE, runner faces LEFT and runs backward
- *   - Option C (Dynamic Evolution, default):
- *       * Idle / slow scroll  -> CHARMANDER
- *       * Medium scroll speed -> CHARMELEON
- *       * Fast scroll / fling -> CHARIZARD (full wingbeat charge + fiery spark trail!)
- *   - Supports direct touch-scrubbing right on the Poké Ball to zip smoothly through A-Z apps!
+ * Right-side Interactive Poké Ball Scroll Wheel + 60-Frame Evolution Companion!
+ *   - 4 equal 25% scroll-length stages across the App List:
+ *       *  0% – 25% -> CHARMANDER     (15-frame run cycle)
+ *       * 25% – 50% -> CHARMELEON     (15-frame run cycle)
+ *       * 50% – 75% -> CHARIZARD      (15-frame soaring wingbeat cycle)
+ *       * 75% –100% -> CHARIZARD X    (15-frame blue-flame wingbeat cycle)
+ *   - Scroll down -> Poké Ball rotates CLOCKWISE, runner faces RIGHT
+ *   - Scroll up   -> Poké Ball rotates COUNTERCLOCKWISE, runner faces LEFT
+ *   - Poké Ball Release Transition:
+ *       * Whenever crossing a 25% boundary, the outgoing Pokémon illuminates into a
+ *         glowing red silhouette pulled by a Poké Ball light beam, bursts in a crimson-white
+ *         flash ring, and the incoming Pokémon emerges as a glowing red silhouette before
+ *         materializing into full HD color!
  */
 public final class PokeScrollWheelView extends View {
 
@@ -29,15 +42,48 @@ public final class PokeScrollWheelView extends View {
         void onScrubFraction(float fraction01);
     }
 
+    private static final int STAGE_COUNT = 4;
+    private static final int FRAMES_PER_STAGE = 15;
+
+    private static final String[] STAGE_NAMES = {
+        "CHARMANDER", "CHARMELEON", "CHARIZARD", "CHARIZARD X"
+    };
+    private static final int[] STAGE_AURA_COLORS = {
+        0xFFFFB703, // Amber-gold (Charmander)
+        0xFFFF6B1A, // Fiery orange (Charmeleon)
+        0xFFE63946, // Blazing crimson (Charizard)
+        0xFF2BC8FF  // Electric blue flame (Mega Charizard X)
+    };
+    private static final int[] STAGE_LABEL_COLORS = {
+        0xFFFFD036,
+        0xFFFF9B42,
+        0xFFFF6B6B,
+        0xFF5CE1FF
+    };
+    // Size scaling in dp for clear visual growth across evolution stages
+    private static final float[] STAGE_SIZE_DP = { 76f, 84f, 102f, 106f };
+    private static final float[] STAGE_CROWN_OFFSET_DP = { 8f, 9f, 14f, 14f };
+
     private final Bitmap wheelBmp;
-    private final Bitmap[] manderFrames = new Bitmap[4];
-    private final Bitmap[] meleonFrames = new Bitmap[4];
-    private final Bitmap[] zardFrames   = new Bitmap[4];
+    private final Bitmap[][] stageFrames = new Bitmap[STAGE_COUNT][FRAMES_PER_STAGE];
+    private volatile boolean released = false;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Paint silPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Rect srcRect = new Rect();
     private final RectF dstRect = new RectF();
+    private final RectF trackOval = new RectF();
+    private final Path beamPath = new Path();
+
+    // Cached color filters so zero per-frame allocations occur during red glow transition
+    private final PorterDuffColorFilter redOuterGlowFilter =
+        new PorterDuffColorFilter(0xFFFF1A2B, PorterDuff.Mode.SRC_IN);
+    private final PorterDuffColorFilter redCoreFilter =
+        new PorterDuffColorFilter(0xFFFF3344, PorterDuff.Mode.SRC_IN);
+    private final PorterDuffColorFilter redHotWhiteFilter =
+        new PorterDuffColorFilter(0xFFFFD6DA, PorterDuff.Mode.SRC_IN);
 
     private float wheelAngleDeg = 0f;
     private float velocityPxPerSec = 0f;
@@ -45,15 +91,23 @@ public final class PokeScrollWheelView extends View {
     private int facingDir = 1; // +1 = right (clockwise / scroll down), -1 = left (counterclockwise / scroll up)
     private float animPhase = 0f;
     private float idleBounce = 0f;
-    private float scrollFraction = 0f; // 0..1 for A-Z radial highlight
+    private float scrollFraction = 0f; // 0..1 across total app list scroll length
     private String activeLetter = "A";
-    private int evoStage = 0; // 0 = Charmander, 1 = Charmeleon, 2 = Charizard
     private long lastTickMs = 0L;
     private boolean isDraggingWheel = false;
     private OnScrubListener scrubListener;
 
-    // Tiny flame sparks trailing behind the runner during fast scrolls
-    private static final int SPARK_COUNT = 8;
+    // 4-stage equal 25% evolution state + glowing red Poké Ball release transition
+    private int activeStage = 0;      // currently committed target stage (0..3)
+    private int fromStage = 0;        // outgoing stage during transition
+    private int toStage = 0;          // incoming stage during transition
+    private int queuedStage = -1;     // if user scrolls across another boundary mid-flash
+    private boolean transActive = false;
+    private float transElapsed = 0f;
+    private static final float TRANS_DURATION_SEC = 0.56f;
+
+    // Tiny flame/ember sparks trailing behind the runner during fast scrolls
+    private static final int SPARK_COUNT = 10;
     private final float[] sparkLife = new float[SPARK_COUNT];
     private final float[] sparkX = new float[SPARK_COUNT];
     private final float[] sparkY = new float[SPARK_COUNT];
@@ -62,55 +116,81 @@ public final class PokeScrollWheelView extends View {
     private final Runnable tickRunnable = new Runnable() {
         @Override
         public void run() {
+            if (released) return;
             long now = System.currentTimeMillis();
             float dt = lastTickMs == 0 ? 0.016f : Math.min(0.05f, (now - lastTickMs) / 1000f);
             lastTickMs = now;
 
-            // Smooth velocity decay so evolution transitions feel organic & cinematic
+            // Smooth velocity decay
             velocityPxPerSec *= (float) Math.pow(0.06, dt);
             if (Math.abs(velocityPxPerSec) < 8f) velocityPxPerSec = 0f;
 
             float absV = Math.abs(velocityPxPerSec);
             smoothSpeed += (absV - smoothSpeed) * Math.min(1f, dt * 8f);
 
-            int mode = GbaPrefs.getLauncherRunnerMode(getContext());
-            if (mode == GbaPrefs.RUNNER_CHARMANDER) {
-                evoStage = 0;
-            } else if (mode == GbaPrefs.RUNNER_CHARIZARD) {
-                evoStage = 2;
-            } else {
-                // Option C: Dynamic Evolution with subtle hysteresis so sprites don't flicker
-                if (smoothSpeed > 1150f) evoStage = 2;
-                else if (smoothSpeed > 320f) evoStage = (evoStage == 2 && smoothSpeed > 820f) ? 2 : 1;
-                else evoStage = (evoStage == 1 && smoothSpeed > 180f) ? 1 : 0;
+            // Check desired stage from user preference or equal 25% scroll bands
+            int desiredStage = resolveDesiredStage();
+            if (desiredStage != activeStage) {
+                if (!transActive) {
+                    startEvolutionTransition(activeStage, desiredStage);
+                } else {
+                    queuedStage = desiredStage;
+                }
+                activeStage = desiredStage;
             }
 
+            // Advance glowing red Poké Ball release transition
+            if (transActive) {
+                transElapsed += dt;
+                if (transElapsed >= TRANS_DURATION_SEC) {
+                    transActive = false;
+                    fromStage = toStage;
+                    if (queuedStage >= 0 && queuedStage != toStage) {
+                        int next = queuedStage;
+                        queuedStage = -1;
+                        startEvolutionTransition(toStage, next);
+                    } else {
+                        queuedStage = -1;
+                    }
+                }
+            }
+
+            // 15-frame fluid sprite animation playback
+            int displayStage = transActive ? (transElapsed < TRANS_DURATION_SEC * 0.48f ? fromStage : toStage) : activeStage;
             if (smoothSpeed > 12f) {
-                float fps = 5.5f + Math.min(13f, smoothSpeed / 180f);
-                animPhase += dt * fps;
-                // Emit subtle fire sparks behind the runner when moving briskly
-                if (smoothSpeed > 260f && Math.random() < (smoothSpeed / 2200f)) {
+                // Full energetic 15-frame cycle when scrolling (11 to 26 fps!)
+                float fps = 11f + Math.min(15f, smoothSpeed / 120f);
+                animPhase = (animPhase + dt * fps) % FRAMES_PER_STAGE;
+                if (smoothSpeed > 220f && Math.random() < (smoothSpeed / 1800f)) {
                     sparkLife[nextSpark] = 1f;
-                    sparkX[nextSpark] = (float) ((Math.random() - 0.5) * 20f);
-                    sparkY[nextSpark] = (float) ((Math.random() - 0.5) * 18f);
+                    sparkX[nextSpark] = (float) ((Math.random() - 0.5) * 24f);
+                    sparkY[nextSpark] = (float) ((Math.random() - 0.5) * 22f);
                     nextSpark = (nextSpark + 1) % SPARK_COUNT;
                 }
             } else {
                 idleBounce += dt * 3.1f;
-                animPhase = 0f;
+                // Keep flying stages gracefully flapping even when idle; subtle slow pace for ground stages
+                float idleFps = (displayStage >= 2) ? 7.5f : 0f;
+                if (idleFps > 0f) {
+                    animPhase = (animPhase + dt * idleFps) % FRAMES_PER_STAGE;
+                } else {
+                    // Gently ease back to resting frame 7/8 or 2/3 when stopped
+                    animPhase = 0f;
+                }
             }
 
             boolean anySparkAlive = false;
             for (int i = 0; i < SPARK_COUNT; i++) {
                 if (sparkLife[i] > 0f) {
-                    sparkLife[i] = Math.max(0f, sparkLife[i] - dt * 2.4f);
+                    sparkLife[i] = Math.max(0f, sparkLife[i] - dt * 2.2f);
                     anySparkAlive = true;
                 }
             }
 
             invalidate();
-            if (smoothSpeed > 12f || anySparkAlive || isShown()) {
-                postDelayed(this, smoothSpeed > 12f ? 16L : 66L);
+            boolean fast = transActive || smoothSpeed > 12f || anySparkAlive || displayStage >= 2;
+            if (isShown() || transActive || smoothSpeed > 12f || anySparkAlive) {
+                postDelayed(this, fast ? 16L : 50L);
             }
         }
     };
@@ -119,20 +199,67 @@ public final class PokeScrollWheelView extends View {
         super(ctx);
         wheelBmp = BitmapFactory.decodeResource(getResources(), R.drawable.launcher_pokeball_wheel);
 
-        manderFrames[0] = BitmapFactory.decodeResource(getResources(), R.drawable.run_mander_0);
-        manderFrames[1] = BitmapFactory.decodeResource(getResources(), R.drawable.run_mander_1);
-        manderFrames[2] = BitmapFactory.decodeResource(getResources(), R.drawable.run_mander_2);
-        manderFrames[3] = BitmapFactory.decodeResource(getResources(), R.drawable.run_mander_3);
+        // Decode Stage 0 (Charmander) synchronously so first frame renders immediately!
+        final AssetManager am = ctx.getAssets();
+        decodeStageFrames(am, 0);
 
-        meleonFrames[0] = BitmapFactory.decodeResource(getResources(), R.drawable.run_meleon_0);
-        meleonFrames[1] = BitmapFactory.decodeResource(getResources(), R.drawable.run_meleon_1);
-        meleonFrames[2] = BitmapFactory.decodeResource(getResources(), R.drawable.run_meleon_2);
-        meleonFrames[3] = BitmapFactory.decodeResource(getResources(), R.drawable.run_meleon_3);
+        // Decode Stages 1, 2, 3 asynchronously in background (~20ms) so drawer opens instantaneously
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                for (int s = 1; s < STAGE_COUNT; s++) {
+                    if (released) return;
+                    decodeStageFrames(am, s);
+                }
+                postInvalidate();
+            }
+        }, "FireRedSpriteLoader").start();
+    }
 
-        zardFrames[0] = BitmapFactory.decodeResource(getResources(), R.drawable.run_zard_0);
-        zardFrames[1] = BitmapFactory.decodeResource(getResources(), R.drawable.run_zard_1);
-        zardFrames[2] = BitmapFactory.decodeResource(getResources(), R.drawable.run_zard_2);
-        zardFrames[3] = BitmapFactory.decodeResource(getResources(), R.drawable.run_zard_3);
+    private void decodeStageFrames(AssetManager am, int stage) {
+        BitmapFactory.Options opts = new BitmapFactory.Options();
+        opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        for (int f = 0; f < FRAMES_PER_STAGE; f++) {
+            if (released) return;
+            String name = String.format(Locale.US, "sp_%d_%02d.png", stage, f);
+            InputStream is = null;
+            try {
+                is = am.open(name);
+                Bitmap bmp = BitmapFactory.decodeStream(is, null, opts);
+                if (!released) {
+                    stageFrames[stage][f] = bmp;
+                } else if (bmp != null) {
+                    bmp.recycle();
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                if (is != null) {
+                    try { is.close(); } catch (Throwable ignored) {}
+                }
+            }
+        }
+    }
+
+    private int resolveDesiredStage() {
+        int mode = GbaPrefs.getLauncherRunnerMode(getContext());
+        if (mode == GbaPrefs.RUNNER_CHARMANDER) return 0;
+        if (mode == GbaPrefs.RUNNER_CHARIZARD)  return 2;
+        // Equal 25% scroll shares across total App List length:
+        // [0.00..0.25) -> 0 (Charmander)
+        // [0.25..0.50) -> 1 (Charmeleon)
+        // [0.50..0.75) -> 2 (Charizard)
+        // [0.75..1.00] -> 3 (Mega Charizard X)
+        if (scrollFraction < 0.25f) return 0;
+        if (scrollFraction < 0.50f) return 1;
+        if (scrollFraction < 0.75f) return 2;
+        return 3;
+    }
+
+    private void startEvolutionTransition(int from, int to) {
+        this.fromStage = from;
+        this.toStage = to;
+        this.transElapsed = 0f;
+        this.transActive = true;
     }
 
     public void setOnScrubListener(OnScrubListener listener) {
@@ -149,9 +276,32 @@ public final class PokeScrollWheelView extends View {
         }
         scrollFraction = Math.max(0f, Math.min(1f, fraction01));
         if (letter != null && !letter.isEmpty()) {
-            activeLetter = letter.substring(0, 1).toUpperCase();
+            activeLetter = letter.substring(0, 1).toUpperCase(Locale.US);
+        }
+
+        // Trigger immediately inside scroll callback for zero-latency flash response
+        int desired = resolveDesiredStage();
+        if (desired != activeStage) {
+            if (!transActive) {
+                startEvolutionTransition(activeStage, desired);
+            } else {
+                queuedStage = desired;
+            }
+            activeStage = desired;
         }
         invalidate();
+    }
+
+    public void releaseBitmaps() {
+        released = true;
+        stopLoop();
+        for (int s = 0; s < STAGE_COUNT; s++) {
+            for (int f = 0; f < FRAMES_PER_STAGE; f++) {
+                Bitmap b = stageFrames[s][f];
+                stageFrames[s][f] = null;
+                if (b != null && !b.isRecycled()) b.recycle();
+            }
+        }
     }
 
     public void startLoop() {
@@ -184,14 +334,23 @@ public final class PokeScrollWheelView extends View {
         int act = event.getActionMasked();
         if (act == MotionEvent.ACTION_DOWN || act == MotionEvent.ACTION_MOVE) {
             isDraggingWheel = true;
-            float frac = Math.max(0f, Math.min(1f, (event.getY() - h * 0.24f) / (h * 0.56f)));
+            float frac = Math.max(0f, Math.min(1f, (event.getY() - h * 0.22f) / (h * 0.58f)));
             float delta = frac - scrollFraction;
             wheelAngleDeg += delta * 260f;
             if (Math.abs(delta) > 0.002f) {
                 facingDir = delta > 0f ? 1 : -1;
-                velocityPxPerSec = delta > 0f ? 1400f : -1400f;
+                velocityPxPerSec = delta > 0f ? 1500f : -1500f;
             }
             scrollFraction = frac;
+            int desired = resolveDesiredStage();
+            if (desired != activeStage) {
+                if (!transActive) {
+                    startEvolutionTransition(activeStage, desired);
+                } else {
+                    queuedStage = desired;
+                }
+                activeStage = desired;
+            }
             scrubListener.onScrubFraction(frac);
             invalidate();
             return true;
@@ -202,6 +361,76 @@ public final class PokeScrollWheelView extends View {
         return super.onTouchEvent(event);
     }
 
+    private Bitmap getStageFrame(int stage, int frameIdx) {
+        int s = Math.max(0, Math.min(STAGE_COUNT - 1, stage));
+        int f = ((frameIdx % FRAMES_PER_STAGE) + FRAMES_PER_STAGE) % FRAMES_PER_STAGE;
+        Bitmap b = stageFrames[s][f];
+        if (b != null && !b.isRecycled()) return b;
+        // Fallback to first loaded frame of that stage or stage 0 so view never blinks empty
+        for (int i = 0; i < FRAMES_PER_STAGE; i++) {
+            Bitmap cand = stageFrames[s][i];
+            if (cand != null && !cand.isRecycled()) return cand;
+        }
+        return stageFrames[0][0];
+    }
+
+    /**
+     * Draws a Pokémon sprite with optional glowing red Poké Ball energy silhouette overlay.
+     *   silStrength = 0..1: 0 = full natural HD color, 1 = pure glowing crimson energy silhouette.
+     *   glowAlpha   = 0..1: intensity of layered shape-hugging outer red luminescence.
+     */
+    private void drawPokemonWithRedGlow(
+            Canvas c, Bitmap spr, float cx, float baseY, float sizePx,
+            int dir, float leanDeg, float scaleMult, float silStrength, float glowAlpha) {
+        if (spr == null || spr.isRecycled()) return;
+        float drawSize = sizePx * scaleMult;
+        srcRect.set(0, 0, spr.getWidth(), spr.getHeight());
+        dstRect.set(-drawSize * 0.5f, -drawSize * 0.5f, drawSize * 0.5f, drawSize * 0.5f);
+
+        c.save();
+        c.translate(cx, baseY - drawSize * 0.5f);
+        c.scale(dir, 1f);
+        c.rotate(leanDeg);
+
+        // 1. Layered outer red silhouette bloom (shape-hugging glow with zero BlurMaskFilter cost!)
+        if (glowAlpha > 0.02f) {
+            glowPaint.setColorFilter(redOuterGlowFilter);
+            float[] bloomScales = { 1.18f, 1.11f, 1.05f };
+            float[] bloomAlphas = { 0.24f, 0.36f, 0.50f };
+            for (int i = 0; i < bloomScales.length; i++) {
+                float bs = drawSize * bloomScales[i];
+                dstRect.set(-bs * 0.5f, -bs * 0.5f, bs * 0.5f, bs * 0.5f);
+                glowPaint.setAlpha(Math.min(255, Math.round(glowAlpha * bloomAlphas[i] * 255f)));
+                c.drawBitmap(spr, srcRect, dstRect, glowPaint);
+            }
+            dstRect.set(-drawSize * 0.5f, -drawSize * 0.5f, drawSize * 0.5f, drawSize * 0.5f);
+        }
+
+        // 2. Full HD colored sprite underneath (fades out softly as red energy overtakes it)
+        if (silStrength < 0.99f) {
+            paint.setAlpha(Math.round((1f - silStrength * 0.85f) * 255f));
+            c.drawBitmap(spr, srcRect, dstRect, paint);
+            paint.setAlpha(255);
+        }
+
+        // 3. Solid glowing Poké Ball red silhouette (+ hot pinkish-white peak flash!)
+        if (silStrength > 0.01f) {
+            silPaint.setColorFilter(silStrength > 0.82f ? redHotWhiteFilter : redCoreFilter);
+            silPaint.setAlpha(Math.min(255, Math.round(silStrength * 255f)));
+            c.drawBitmap(spr, srcRect, dstRect, silPaint);
+            if (silStrength > 0.65f) {
+                // Inner crimson rim pulse over hot-white core for authentic anime Poké Ball glow
+                silPaint.setColorFilter(redOuterGlowFilter);
+                silPaint.setAlpha(Math.min(255, Math.round((silStrength - 0.55f) * 200f)));
+                float innerS = drawSize * 1.03f;
+                dstRect.set(-innerS * 0.5f, -innerS * 0.5f, innerS * 0.5f, innerS * 0.5f);
+                c.drawBitmap(spr, srcRect, dstRect, silPaint);
+            }
+        }
+
+        c.restore();
+    }
+
     @Override
     protected void onDraw(Canvas c) {
         int w = getWidth();
@@ -209,39 +438,50 @@ public final class PokeScrollWheelView extends View {
         if (w <= 0 || h <= 0) return;
 
         float d = getResources().getDisplayMetrics().density;
-        // Center giant spinning Poké Ball nicely on the right edge (partially peeking for sleek dial ergonomics)
-        float ballRadius = Math.min(w * 0.86f, h * 0.23f);
+        float ballRadius = Math.min(w * 0.86f, h * 0.22f);
         float ballCx = w * 0.72f;
-        float ballCy = h * 0.56f;
+        float ballCy = h * 0.57f;
 
-        // 1. Subtle fiery aura behind the spinning Poké Ball (intensifies as Pokémon evolves/sprints!)
-        float energy = Math.min(1f, smoothSpeed / 1600f);
-        int auraCol = evoStage == 2 ? 0xFFE63946 : (evoStage == 1 ? 0xFFFF6B1A : 0xFFFFB703);
-        float auraR = ballRadius * (1.28f + energy * 0.24f);
+        // Determine currently shown stage for aura/label coloring
+        float tp = transActive ? Math.max(0f, Math.min(1f, transElapsed / TRANS_DURATION_SEC)) : 0f;
+        int visualStage = transActive ? (tp < 0.48f ? fromStage : toStage) : activeStage;
+
+        // 1. Dynamic Aura behind the spinning Poké Ball (flares bright crimson during release!)
+        float energy = Math.min(1f, smoothSpeed / 1500f);
+        float flashIntensity = transActive ? (float) Math.sin(tp * Math.PI) : 0f;
+        int auraCol = transActive ? 0xFFFF1F32 : STAGE_AURA_COLORS[visualStage];
+        float auraR = ballRadius * (1.28f + energy * 0.22f + flashIntensity * 0.42f);
         paint.setStyle(Paint.Style.FILL);
         paint.setShader(new RadialGradient(
             ballCx, ballCy, auraR,
             new int[] {
-                (Math.round((0.18f + energy * 0.42f) * 255) << 24) | (auraCol & 0x00FFFFFF),
+                (Math.round((0.20f + energy * 0.36f + flashIntensity * 0.42f) * 255) << 24) | (auraCol & 0x00FFFFFF),
                 0x00000000
             },
-            new float[] { 0.45f, 1f },
+            new float[] { 0.42f, 1f },
             Shader.TileMode.CLAMP
         ));
         c.drawCircle(ballCx, ballCy, auraR, paint);
         paint.setShader(null);
 
-        // 2. Curved A-Z active arc track along the left rim of the Poké Ball
+        // 2. Curved 4-Segment Scroll Track (equal 25% color-coded bands!)
         float trackR = ballRadius + 10f * d;
+        trackOval.set(ballCx - trackR, ballCy - trackR, ballCx + trackR, ballCy + trackR);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(2.4f * d);
-        paint.setColor(0x3338D9F5);
-        RectF trackOval = new RectF(ballCx - trackR, ballCy - trackR, ballCx + trackR, ballCy + trackR);
-        c.drawArc(trackOval, 118f, 124f, false, paint);
-
-        paint.setStrokeWidth(3.6f * d);
-        paint.setColor(isDraggingWheel ? 0xFFFFD036 : 0xFF38D9F5);
-        c.drawArc(trackOval, 118f + scrollFraction * 108f, 16f, false, paint);
+        paint.setStrokeWidth(2.6f * d);
+        float totalArc = 124f;
+        float segArc = totalArc / 4f; // 31 deg each = exact 25% share
+        for (int s = 0; s < 4; s++) {
+            boolean isCurrent = (s == activeStage);
+            int baseCol = STAGE_AURA_COLORS[s] & 0x00FFFFFF;
+            paint.setColor(((isCurrent ? 0xCC : 0x3D) << 24) | baseCol);
+            paint.setStrokeWidth((isCurrent ? 3.8f : 2.2f) * d);
+            c.drawArc(trackOval, 118f + s * segArc + 1.2f, segArc - 2.4f, false, paint);
+        }
+        // Bright indicator tick on the exact scroll position
+        paint.setStrokeWidth(4.5f * d);
+        paint.setColor(isDraggingWheel ? 0xFFFFFFFF : STAGE_LABEL_COLORS[activeStage]);
+        c.drawArc(trackOval, 118f + scrollFraction * (totalArc - 10f), 10f, false, paint);
 
         // 3. Rotating glossy 3D FireRed Poké Ball wheel
         if (wheelBmp != null && !wheelBmp.isRecycled()) {
@@ -254,67 +494,151 @@ public final class PokeScrollWheelView extends View {
         }
 
         // 4. Current Alphabet Letter floating badge on the left edge of the dial
-        float letterAngleRad = (float) Math.toRadians(118f + scrollFraction * 124f);
+        float letterAngleRad = (float) Math.toRadians(118f + scrollFraction * totalArc);
         float lx = ballCx + (float) Math.cos(letterAngleRad) * (trackR + 14f * d);
         float ly = ballCy + (float) Math.sin(letterAngleRad) * (trackR + 14f * d);
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(0xFF140E18);
         c.drawCircle(lx, ly, 12f * d, paint);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(1.5f * d);
-        paint.setColor(0xFFFFD036);
+        paint.setStrokeWidth(1.6f * d);
+        paint.setColor(STAGE_LABEL_COLORS[visualStage]);
         c.drawCircle(lx, ly, 12f * d, paint);
 
         textPaint.setTextAlign(Paint.Align.CENTER);
         textPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
         textPaint.setTextSize(11.5f * d);
-        textPaint.setColor(0xFFFFD036);
+        textPaint.setColor(STAGE_LABEL_COLORS[visualStage]);
         c.drawText(activeLetter, lx, ly + 4f * d, textPaint);
 
-        // 5. Running Dynamic Evolution Companion perched right on TOP of the Poké Ball!
-        Bitmap[] frames = (evoStage == 2) ? zardFrames : (evoStage == 1 ? meleonFrames : manderFrames);
-        int frameIdx = smoothSpeed > 12f ? (((int) animPhase) % 4) : 0;
-        Bitmap spr = frames[frameIdx];
-
-        float runnerSize = (evoStage == 2 ? 98f : (evoStage == 1 ? 82f : 74f)) * d;
+        // 5. Companion Position & 15-Frame Index
+        int frameIdx = ((int) animPhase) % FRAMES_PER_STAGE;
         float runnerCx = w * 0.50f;
-        float crownY = ballCy - ballRadius + (evoStage == 2 ? 12f * d : 8f * d);
         float bob = smoothSpeed > 12f
-            ? -(float) Math.abs(Math.sin(animPhase * Math.PI * 0.5)) * (evoStage == 2 ? 7f : 4f) * d
-            : -(float) Math.sin(idleBounce) * 2.5f * d;
+            ? -(float) Math.abs(Math.sin(animPhase * Math.PI * 0.4)) * (visualStage >= 2 ? 6f : 3.5f) * d
+            : -(float) Math.sin(idleBounce) * (visualStage >= 2 ? 5f : 2.2f) * d;
+        float lean = Math.min(9f, smoothSpeed / 260f);
 
-        // Subtle flame spark trail behind the running Pokémon on faster scrolls
+        // 5a. Glowing Red Poké Ball Light Beam rising from the Poké Ball button during release transition!
+        if (transActive) {
+            float beamAlpha = (float) Math.sin(tp * Math.PI);
+            float runnerSizeRef = STAGE_SIZE_DP[visualStage] * d;
+            float crownTop = ballCy - ballRadius - runnerSizeRef * 0.88f;
+            float beamW = runnerSizeRef * (0.48f + beamAlpha * 0.46f);
+
+            beamPath.reset();
+            beamPath.moveTo(ballCx - 8f * d, ballCy - 6f * d);
+            beamPath.lineTo(ballCx + 8f * d, ballCy - 6f * d);
+            beamPath.lineTo(runnerCx + beamW * 0.58f, crownTop);
+            beamPath.lineTo(runnerCx - beamW * 0.58f, crownTop);
+            beamPath.close();
+
+            paint.setStyle(Paint.Style.FILL);
+            paint.setShader(new LinearGradient(
+                ballCx, ballCy, runnerCx, crownTop,
+                new int[] {
+                    (Math.round(beamAlpha * 235f) << 24) | 0xFFFFFF,
+                    (Math.round(beamAlpha * 210f) << 24) | 0xFF1F32,
+                    (Math.round(beamAlpha * 65f) << 24) | 0xFF1F32,
+                    0x00FF1F32
+                },
+                new float[] { 0f, 0.25f, 0.72f, 1f },
+                Shader.TileMode.CLAMP
+            ));
+            c.drawPath(beamPath, paint);
+            paint.setShader(null);
+        }
+
+        // 5b. Trailing flame/blue-flame sparks during fast scrolls
+        int sparkCol = (visualStage == 3) ? 0x2BC8FF : (visualStage == 2 ? 0xFF4F2B : 0xFFB703);
+        float crownRef = ballCy - ballRadius + STAGE_CROWN_OFFSET_DP[visualStage] * d;
+        float sizeRef = STAGE_SIZE_DP[visualStage] * d;
         for (int i = 0; i < SPARK_COUNT; i++) {
             if (sparkLife[i] <= 0f) continue;
             float alpha = sparkLife[i];
-            float sx = runnerCx - facingDir * (22f * d + (1f - alpha) * 28f * d) + sparkX[i] * d;
-            float sy = crownY - runnerSize * 0.38f + sparkY[i] * d - (1f - alpha) * 14f * d;
+            float sx = runnerCx - facingDir * (20f * d + (1f - alpha) * 30f * d) + sparkX[i] * d;
+            float sy = crownRef - sizeRef * 0.36f + sparkY[i] * d - (1f - alpha) * 16f * d;
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor((Math.round(alpha * 230f) << 24) | 0xFFB703);
+            paint.setColor((Math.round(alpha * 230f) << 24) | sparkCol);
             c.drawCircle(sx, sy, (2.2f + alpha * 3.0f) * d, paint);
         }
 
-        if (spr != null && !spr.isRecycled()) {
-            c.save();
-            c.translate(runnerCx, crownY + bob - runnerSize * 0.5f);
-            // Flip cleanly horizontally to match clockwise (right) vs counterclockwise (left) direction!
-            c.scale(facingDir, 1f);
-            // Tiny dynamic forward lean when sprinting
-            float lean = Math.min(10f, smoothSpeed / 220f);
-            c.rotate(lean);
-            dstRect.set(-runnerSize * 0.5f, -runnerSize * 0.5f, runnerSize * 0.5f, runnerSize * 0.5f);
-            srcRect.set(0, 0, spr.getWidth(), spr.getHeight());
-            c.drawBitmap(spr, srcRect, dstRect, paint);
-            c.restore();
+        // 5c. Render Companion (Normal OR Glowing Red Silhouette Poké Ball Release Sequence!)
+        if (!transActive) {
+            float sprSize = STAGE_SIZE_DP[activeStage] * d;
+            float crownY = ballCy - ballRadius + STAGE_CROWN_OFFSET_DP[activeStage] * d;
+            Bitmap spr = getStageFrame(activeStage, frameIdx);
+            drawPokemonWithRedGlow(c, spr, runnerCx, crownY + bob, sprSize, facingDir, lean, 1f, 0f, 0f);
+        } else {
+            if (tp < 0.48f) {
+                // PHASE 1: Outgoing Pokémon glows bright solid red & pulls slightly toward Poké Ball!
+                float p1 = tp / 0.48f; // 0..1
+                float eased = p1 * p1;
+                float silStr = Math.min(1f, p1 * 1.45f);
+                float glowStr = Math.min(1f, p1 * 1.6f);
+                float scalePull = 1f - 0.18f * eased;
+                float sinkY = 12f * d * eased;
+                float sprSize = STAGE_SIZE_DP[fromStage] * d;
+                float crownY = ballCy - ballRadius + STAGE_CROWN_OFFSET_DP[fromStage] * d;
+                Bitmap spr = getStageFrame(fromStage, frameIdx);
+                drawPokemonWithRedGlow(c, spr, runnerCx, crownY + bob + sinkY, sprSize, facingDir, lean * 0.4f, scalePull, silStr, glowStr);
+            } else {
+                // PHASE 2: Incoming Pokémon emerges as a glowing red silhouette, expands, & materializes!
+                float p2 = (tp - 0.48f) / 0.52f; // 0..1
+                float easedOut = 1f - (1f - p2) * (1f - p2) * (1f - p2);
+                // First 40% stays intense red silhouette, then fades cleanly into full crisp HD sprite!
+                float silStr = p2 < 0.30f ? 1f : Math.max(0f, 1f - (p2 - 0.30f) / 0.70f);
+                float glowStr = Math.max(0f, 1f - p2 * p2);
+                // Slight elastic overshoot pop as it bursts out of the Poké Ball
+                float scalePop = 0.72f + 0.35f * Math.min(1f, easedOut * 1.1f) - (p2 > 0.75f ? ((p2 - 0.75f) / 0.25f) * 0.07f : 0f);
+                float liftY = (1f - easedOut) * 14f * d;
+                float sprSize = STAGE_SIZE_DP[toStage] * d;
+                float crownY = ballCy - ballRadius + STAGE_CROWN_OFFSET_DP[toStage] * d;
+                Bitmap spr = getStageFrame(toStage, frameIdx);
+                drawPokemonWithRedGlow(c, spr, runnerCx, crownY + bob + liftY, sprSize, facingDir, lean, scalePop, silStr, glowStr);
+            }
+
+            // 5d. Peak Poké Ball Red-White Flash Burst & Expanding Shockwave Ring (tp ~ 0.36..0.68)
+            if (tp > 0.34f && tp < 0.74f) {
+                float bp = (tp - 0.34f) / 0.40f; // 0..1
+                float ringAlpha = (float) Math.sin(bp * Math.PI);
+                float burstCy = crownRef - sizeRef * 0.46f;
+                float ringR = (18f + bp * 76f) * d;
+
+                // Soft glowing core flash right over the silhouette shape
+                paint.setStyle(Paint.Style.FILL);
+                paint.setShader(new RadialGradient(
+                    runnerCx, burstCy, Math.max(1f, ringR * 0.95f),
+                    new int[] {
+                        (Math.round(ringAlpha * 235f) << 24) | 0xFFFFFF,
+                        (Math.round(ringAlpha * 200f) << 24) | 0xFF2033,
+                        0x00FF2033
+                    },
+                    new float[] { 0f, 0.38f, 1f },
+                    Shader.TileMode.CLAMP
+                ));
+                c.drawCircle(runnerCx, burstCy, ringR * 0.95f, paint);
+                paint.setShader(null);
+
+                // Crisp expanding energy shockwave ring
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth((3.8f - bp * 2.4f) * d);
+                paint.setColor((Math.round(ringAlpha * 230f) << 24) | 0xFF5462);
+                c.drawCircle(runnerCx, burstCy, ringR, paint);
+            }
         }
 
-        // 6. Clean Evo Stage label tucked below the Poké Ball ("CHARMANDER" / "CHARMELEON" / "CHARIZARD")
-        String stageName = (evoStage == 2) ? "CHARIZARD" : (evoStage == 1 ? "CHARMELEON" : "CHARMANDER");
+        // 6. Stage Name & Scroll Share Percentage tucked below the Poké Ball
         String dirArrow = smoothSpeed > 12f ? (facingDir > 0 ? " ↻" : " ↺") : "";
+        int pct = Math.round(scrollFraction * 100f);
         textPaint.setTextAlign(Paint.Align.CENTER);
         textPaint.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
         textPaint.setTextSize(9.5f * d);
-        textPaint.setColor(evoStage == 2 ? 0xFFFF6B6B : (evoStage == 1 ? 0xFFFFA542 : 0xFFFFD036));
-        c.drawText(stageName + dirArrow, w * 0.52f, ballCy + ballRadius + 20f * d, textPaint);
+        textPaint.setColor(transActive ? 0xFFFF7A85 : STAGE_LABEL_COLORS[visualStage]);
+        c.drawText(STAGE_NAMES[visualStage] + dirArrow, w * 0.52f, ballCy + ballRadius + 19f * d, textPaint);
+
+        textPaint.setTextSize(8f * d);
+        textPaint.setColor(0xB3C8D8EA);
+        c.drawText(pct + "%  •  STAGE " + (visualStage + 1) + "/4", w * 0.52f, ballCy + ballRadius + 31f * d, textPaint);
     }
 }
