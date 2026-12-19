@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PokéComm FireRed</string>
+    <string name="statusbar_service_label">Charmander Status Bar Battery</string>
+    <string name="statusbar_service_desc">Displays the live full-color Charmander horizontal battery icon directly over the top-right status bar battery indicator. Does not read any screen content or personal data.</string>
+</resources>

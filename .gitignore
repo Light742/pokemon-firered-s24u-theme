@@ -1,0 +1,14 @@
+# Never commit private Android signing keystores!
+*.jks
+*.keystore
+
+# Compiled Android build intermediates
+pokecomm-app/build/
+
+# Distribution binaries (published cleanly via GitHub Releases, not git history)
+*.apk
+*.zip
+
+# OS junk
+Thumbs.db
+.DS_Store

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <version>1</version>
+    <category title="Pokémon FireRed — S24 Ultra Core" />
+    <item drawable="ic_fr_phone" />
+    <item drawable="ic_fr_messages" />
+    <item drawable="ic_fr_camera" />
+    <item drawable="ic_fr_gallery" />
+    <item drawable="ic_fr_settings" />
+    <item drawable="ic_fr_clock" />
+    <item drawable="ic_fr_calendar" />
+    <item drawable="ic_fr_my_files" />
+    <item drawable="ic_fr_browser" />
+    <item drawable="ic_fr_play_store" />
+    <item drawable="ic_fr_calculator" />
+    <item drawable="ic_fr_contacts" />
+    <item drawable="ic_fr_samsung_notes" />
+    <item drawable="ic_fr_weather" />
+    <item drawable="ic_fr_music" />
+    <item drawable="ic_fr_maps" />
+    <item drawable="ic_fr_battery" />
+    <item drawable="ic_fr_battery_blank" />
+    <category title="Gen 1 Pokémon — Social, AI &amp; Wallet" />
+    <item drawable="ic_fr_facebook" />
+    <item drawable="ic_fr_youtube" />
+    <item drawable="ic_fr_messenger" />
+    <item drawable="ic_fr_chatgpt" />
+    <item drawable="ic_fr_gemini" />
+    <item drawable="ic_fr_gcash" />
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.FireRedGba" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">#C83028</item>
+        <item name="android:colorPrimaryDark">#8E1E1A</item>
+        <item name="android:colorAccent">#FFB703</item>
+        <item name="android:statusBarColor">#8E1E1A</item>
+        <item name="android:navigationBarColor">#1A141E</item>
+        <item name="android:windowBackground">#18131B</item>
+    </style>
+</resources>
