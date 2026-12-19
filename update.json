@@ -1,8 +1,8 @@
 {
-    "versionCode":  9,
-    "versionName":  "4.1-DexOS-OTA",
+    "versionCode":  10,
+    "versionName":  "4.2-DexOS-OTA",
     "apkUrl":  "https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest/download/Pokemon_FireRed_S24Ultra_AllInOne.apk",
-    "releaseNotes":  "• Connected live GitHub OTA Auto-Update feed (Light742/pokemon-firered-s24u-theme)\n• Full DEX-OS v5.2 Pokédex Messenger (Inbox, Active Chat w/ Holo Cards, Live AR Scanner, 6-Mon Party, Field Radar Map \u0026 Trainer ID)\n• 6 Custom Gen 1 App Icons (Facebook, YouTube, Messenger, ChatGPT, Gemini, GCash)\n• Cute Peeking Charmander Status Bar Battery Replacement \u0026 8 Modern HD Quick Panel Tiles",
+    "releaseNotes":  "- Instant OTA CDN cache-busting \u0026 BOM-safe JSON parsing\n- Full DEX-OS v5.2 Pokedex Messenger (Inbox, Active Chat w/ Holo Cards, Live AR Scanner, 6-Mon Party, Field Radar Map \u0026 Trainer ID)\n- 6 Custom Gen 1 App Icons (Facebook, YouTube, Messenger, ChatGPT, Gemini, GCash)\n- Cute Peeking Charmander Status Bar Battery Replacement \u0026 8 Modern HD Quick Panel Tiles",
     "mandatory":  false,
-    "sha256":  "383b83addc922c19fc074955a385985ae9f5f19e9341b400794cd632f2176db6"
+    "sha256":  "ad50223810f63bbedcb7ad61c60b536026f5f4026a72cc1ee555de998e6962ba"
 }

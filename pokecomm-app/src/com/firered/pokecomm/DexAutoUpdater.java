@@ -138,7 +138,8 @@ public final class DexAutoUpdater {
             public void run() {
                 HttpURLConnection conn = null;
                 try {
-                    URL url = new URL(feedUrl);
+                    String sep = feedUrl.contains("?") ? "&" : "?";
+                    URL url = new URL(feedUrl + sep + "t=" + System.currentTimeMillis());
                     conn = (HttpURLConnection) url.openConnection();
                     conn.setConnectTimeout(10000);
                     conn.setReadTimeout(12000);
@@ -157,7 +158,9 @@ public final class DexAutoUpdater {
                     while ((line = br.readLine()) != null) sb.append(line).append('\n');
                     br.close();
 
-                    JSONObject json = new JSONObject(sb.toString());
+                    String rawJson = sb.toString().trim();
+                    if (rawJson.startsWith("\uFEFF")) rawJson = rawJson.substring(1);
+                    JSONObject json = new JSONObject(rawJson);
                     final UpdateInfo info = new UpdateInfo();
                     info.versionCode  = json.optInt("versionCode", 0);
                     info.versionName  = json.optString("versionName", "New Update");
