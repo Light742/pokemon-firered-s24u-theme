@@ -259,8 +259,9 @@ public class MainActivity extends Activity {
 
         root.addView(header);
 
-        // 2. Main Tab Content Host
+        // 2. Main Tab Content Host (opaque tactical base prevents any ghosting on tab switches)
         contentHost = new FrameLayout(this);
+        contentHost.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_TACTICAL_BG, d));
         root.addView(contentHost, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         // 3. Brushed Crimson Pokédex 5-Tab Bottom Navigation Bar
@@ -328,6 +329,15 @@ public class MainActivity extends Activity {
             navIndicators[i].setVisibility(sel ? View.VISIBLE : View.INVISIBLE);
             navLabels[i].setTextColor(sel ? 0xFF38D9F5 : 0xCCDFC5C8);
         }
+    }
+
+    private void setTabContent(View view) {
+        contentHost.removeAllViews();
+        if (view != null) {
+            contentHost.addView(view, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        contentHost.invalidate();
     }
 
     private void renderActiveTab() {
@@ -580,7 +590,7 @@ public class MainActivity extends Activity {
         });
 
         wrap.addView(lv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        contentHost.addView(wrap);
+        setTabContent(wrap);
     }
 
     private void filterThreads(String q) {
@@ -608,7 +618,7 @@ public class MainActivity extends Activity {
                 @Override public void onShareTextToChat(String draftText) { startQuickDispatch(draftText); }
             }
         );
-        contentHost.addView(v);
+        setTabContent(v);
     }
 
     // ==================== 03 | PARTY: 6-SLOT PINNED VIP FAVORITE CONTACTS ====================
@@ -728,7 +738,7 @@ public class MainActivity extends Activity {
         }
 
         sc.addView(col);
-        contentHost.addView(sc);
+        setTabContent(sc);
     }
 
     private void showVipSlotMenu(final int slotIdx, String currentName) {
@@ -761,7 +771,7 @@ public class MainActivity extends Activity {
                 @Override public void onShareTextToChat(String draftText) { startQuickDispatch(draftText); }
             }
         );
-        contentHost.addView(v);
+        setTabContent(v);
     }
 
     private void startQuickDispatch(String draftMessage) {
@@ -900,7 +910,7 @@ public class MainActivity extends Activity {
 
         col.addView(optCard, oLp);
         sc.addView(col);
-        contentHost.addView(sc);
+        setTabContent(sc);
     }
 
     private void showEditTrainerNameDialog() {
@@ -1017,7 +1027,7 @@ public class MainActivity extends Activity {
         });
 
         wrap.addView(lv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        contentHost.addView(wrap);
+        setTabContent(wrap);
     }
 
     private void showTrainerContactProfile(final ContactsRepository.ContactEntry c) {

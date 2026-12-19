@@ -127,22 +127,22 @@ public final class DexUiDrawable extends Drawable {
         float strokeW = px(1.2f);
 
         if (type == TYPE_DEX_CARD) {
-            fillColor = 0xEE111B28;
+            fillColor = 0xFF111B28;
             strokeColor = 0xFF23384E;
         } else if (type == TYPE_INCOMING_BUBBLE) {
-            fillColor = 0xF0131F2E;
+            fillColor = 0xFF131F2E;
             strokeColor = 0xFF2C4862;
         } else if (type == TYPE_OUTGOING_BUBBLE) {
-            fillColor = 0xF00F2C3B;
+            fillColor = 0xFF0F2C3B;
             strokeColor = 0xFF38D9F5;
             strokeW = px(1.5f);
         } else if (type == TYPE_HOLO_CARD) {
-            fillColor = 0xF20A2232;
+            fillColor = 0xFF0A2232;
             strokeColor = 0xFF38D9F5;
             strokeW = px(1.8f);
         } else {
             // Search bar / Input pill
-            fillColor = 0xEE0D1520;
+            fillColor = 0xFF0D1520;
             strokeColor = 0xFF2B4158;
         }
 

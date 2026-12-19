@@ -9,6 +9,8 @@ import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.util.LruCache;
 import android.view.View;
@@ -47,7 +49,8 @@ public final class CircularAvatarView extends View {
         }
     };
     private static final Set<String> FAILED_URIS = Collections.synchronizedSet(new HashSet<String>());
-    private static final ExecutorService PHOTO_EXEC = Executors.newFixedThreadPool(2);
+    private static final ExecutorService PHOTO_EXEC = Executors.newFixedThreadPool(3);
+    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
 
     private int fallbackResId;
     private String boundPhotoUri;
@@ -93,7 +96,7 @@ public final class CircularAvatarView extends View {
                     if (decoded != null) {
                         ASSET_CACHE.put(assetPath, decoded);
                         final Bitmap finalBmp = decoded;
-                        post(new Runnable() {
+                        MAIN_HANDLER.post(new Runnable() {
                             @Override
                             public void run() {
                                 if (matchKey.equals(boundPhotoUri)) {

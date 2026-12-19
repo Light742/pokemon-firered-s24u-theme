@@ -113,17 +113,18 @@ public final class FireRedPokedexRepository {
     }
 
     /**
-     * Real official HD Pokémon artwork (all #001-#151 bundled in assets/pokedex/art/)
-     * and authentic GBA FireRed/LeafGreen battle sprites (assets/pokedex/frlg/).
+     * Real official HD Pokémon artwork (all #001-#151 bundled flat in assets/ as dex_XXX.jpg)
+     * and authentic GBA FireRed/LeafGreen battle sprites (assets/fr_XXX.png).
+     * Kept flat in assets/ to avoid Windows aapt2 subdirectory backslash path bugs.
      */
     public static String getOfficialArtAssetPath(int dexNo) {
         if (dexNo < 1 || dexNo > 151) return null;
-        return String.format(Locale.US, "pokedex/art/dex_%03d.jpg", dexNo);
+        return String.format(Locale.US, "dex_%03d.jpg", dexNo);
     }
 
     public static String getFrlgSpriteAssetPath(int dexNo) {
         if (dexNo < 1 || dexNo > 151) return null;
-        return String.format(Locale.US, "pokedex/frlg/fr_%03d.png", dexNo);
+        return String.format(Locale.US, "fr_%03d.png", dexNo);
     }
 
     public static android.graphics.Bitmap loadAssetBitmapSync(Context ctx, String assetPath) {

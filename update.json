@@ -1,8 +1,8 @@
 {
-    "versionCode":  14,
-    "versionName":  "4.6-DexOS-Pro",
+    "versionCode":  15,
+    "versionName":  "4.7-DexOS-Pro",
     "apkUrl":  "https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest/download/Pokemon_FireRed_S24Ultra_AllInOne.apk",
-    "releaseNotes":  "- REAL OFFICIAL POKEDEX ARTWORK (#001-#151): All 151 Kanto Pokemon now display real official HD artwork in the list AND authentic GBA FireRed/LeafGreen pixel sprites inside every entry card (zero missing images or placeholder icons!)\n- 20 REAL CHARIZARD TCG CARD SCANS (1996-2024): Replaced all AI placeholders w/ real uncropped official printed scans (Base Set, Dark, Blaine\u0027s, Shining, Crystal, EX FireRed, Gold Star, LV.X, Plasma Storm, Mega X/Y/Gold, Evolutions, Hidden Fates, VMAX, Celebrations, Brilliant Stars, Obsidian Flames, 151 SIR, Paldean Fates)\n- AUTHENTIC GAME HISTORY SPRITES: Real Charizard sprites from 1996 Red/Blue through FireRed GBA, HG/SS, B/W, X/Y, HOME \u0026 Gigantamax",
+    "releaseNotes":  "- FIXED EMPTY POKEDEX IMAGES: Flattened all 151 official HD Pokemon artworks (dex_001..151.jpg) \u0026 151 GBA FireRed sprites (fr_001..151.png) directly in assets/ (eliminating Windows backslash APK path bug) + guaranteed main-thread Bitmap binding in CircularAvatarView\n- FIXED OVERLAPPING PAGES: Every tab, sub-tab \u0026 filter chip now clears the previous view cleanly via setTabContent() before drawing + opaque DEX-OS card fills for crisp AMOLED rendering",
     "mandatory":  false,
-    "sha256":  "7dd93914348e1f7c09422039ec44d5bf6e1cd04ff16c31495792525429038e87"
+    "sha256":  "e64165bee5b33750daf1360a078e7a2e890fc5cffef348b36376dfe4162b955e"
 }
