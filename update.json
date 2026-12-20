@@ -1,8 +1,8 @@
 {
-    "versionCode":  21,
-    "versionName":  "5.3-DexOS-LiveWall",
+    "versionCode":  22,
+    "versionName":  "5.4-DexOS-LiveLoops",
     "apkUrl":  "https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest/download/Pokemon_FireRed_S24Ultra_AllInOne.apk",
-    "releaseNotes":  "- NEW EVOLUTION LIVE WALLPAPER \u0026 CHARGING SCREENSAVER (Unified OpenGL ES 2.0): Runs on Lock Screen, Home Screen, and System Charging Screensaver (DreamService with +/-8dp OLED burn-in drift!)\n- DUAL-STATE GPU CROSSFADE: Clean idle/charging artworks for all 4 evolutions (Charmander -\u003e Charmeleon -\u003e Charizard -\u003e Mega Charizard X) + import your own looping _charging.mp4 / _idle.mp4 / WebP / GIF / PNG right inside the app!\n- 60FPS PROCEDURAL FLAME OVERLAY: Additive GLSL orange/red \u0026 electric cyan plasma flame with Tap-to-Calibrate tail coordinates, charging glow pulse \u0026 white-flash evolution bloom!\n- Verified live with zero crashes on Android 15 (API 35) emulator!",
+    "releaseNotes":  "- REAL ANIMATED MP4 LOOPS (ALL 4 EVOLUTIONS!): Converted all 4 animated GIFs (Charmander, Charmeleon, Charizard, Mega Charizard X) into silky 540x960 seamless ping-pong H.264 MP4 loops with static corner battery badges cleanly removed!\n- LUMINOUS CHARGING AURA: Distinct _charging.mp4 loops feature silhouette-hugging golden-amber, crimson-orange, molten fire, and electric cyan-blue Gaussian bloom auras that crossfade smoothly via dual hardware MediaPlayer handoff when plugging/unplugging!\n- Auto-defaults procedural flame overlay OFF when using animated MP4 flames (still toggleable ON anytime in Live Wallpaper \u0026 Saver Studio)\n- Verified live with zero crashes on Android 15 (API 35) emulator!",
     "mandatory":  false,
-    "sha256":  "9f2f6e35a1d3c04b6f8c66ad099c6014d07a6b1e7772b4d82ee7c83e4ac461ac"
+    "sha256":  "abf98a40c57c8c3ffe5745790b8cd55f5fd7e0fd9936fef8619cec7af9ff5fb3"
 }

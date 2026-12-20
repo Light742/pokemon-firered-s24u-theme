@@ -95,13 +95,13 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
         "  vec4 colB = (uIsOESB > 0.5) ? texture2D(uTexOESB, vUvB) : texture2D(uTex2DB, vUvB);\n" +
         "  vec3 col = mix(colA.rgb, colB.rgb, clamp(uCrossfade, 0.0, 1.0));\n" +
         // Subtle live breathing aura around the tail flame & edges when charging!
-        "  float pulse = 0.85 + 0.15 * sin(uTime * 3.8);\n" +
+        "  float pulse = 0.80 + 0.20 * sin(uTime * 3.4);\n" +
         "  float dTail = length((vUvRaw - uTailPos) * vec2(0.75, 1.2));\n" +
-        "  float tailHalo = exp(-dTail * 5.2) * uChargeGlow * 0.22 * pulse;\n" +
+        "  float tailHalo = exp(-dTail * 5.2) * uChargeGlow * ((uIsOESA > 0.5 || uIsOESB > 0.5) ? 0.09 : 0.22) * pulse;\n" +
         "  col += uAuraColor * tailHalo;\n" +
         // Subtle ambient rim glow while charging
         "  float edge = smoothstep(0.32, 0.85, length(vUvRaw - vec2(0.5, 0.52)));\n" +
-        "  col += uAuraColor * edge * uChargeGlow * 0.08 * pulse;\n" +
+        "  col += uAuraColor * edge * uChargeGlow * 0.11 * pulse;\n" +
         // Seamless white evolution flash bloom (0 -> 1 -> 0)
         "  col = mix(col, vec3(1.0, 0.98, 0.94), clamp(uFlashAmount, 0.0, 1.0));\n" +
         "  gl_FragColor = vec4(col, 1.0);\n" +
@@ -192,14 +192,21 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
             GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
             GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
 
+            recreateSurface();
+        }
+
+        void recreateSurface() {
+            if (surface != null) { try { surface.release(); } catch (Throwable ignored) {} surface = null; }
+            if (surfaceTexture != null) { try { surfaceTexture.release(); } catch (Throwable ignored) {} surfaceTexture = null; }
             surfaceTexture = new SurfaceTexture(texOes);
             surfaceTexture.setOnFrameAvailableListener(new SurfaceTexture.OnFrameAvailableListener() {
                 @Override
                 public void onFrameAvailable(SurfaceTexture st) {
-                    frameAvailable = true;
+                    if (st == surfaceTexture) frameAvailable = true;
                 }
-            });
+            }, mainHandler);
             surface = new Surface(surfaceTexture);
+            frameAvailable = false;
         }
 
         void stopVideoAndAnim() {
@@ -319,6 +326,9 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
 
         private void startMediaPlayer(final StageMediaSource.ResolvedMedia media) {
             try {
+                // Fresh SurfaceTexture + Surface per MediaPlayer prevents stale BufferQueue / stuck frames!
+                recreateSurface();
+                android.util.Log.i("CharmanderGL", "load video: " + media.path + " texOes=" + texOes);
                 final MediaPlayer mp = new MediaPlayer();
                 mp.setVolume(0f, 0f);
                 mp.setLooping(true);
@@ -344,6 +354,7 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
                     public boolean onInfo(MediaPlayer p, int what, int extra) {
                         if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
                             videoFirstFrameRendered = true;
+                            android.util.Log.i("CharmanderGL", "first frame rendered: " + media.path);
                         }
                         return false;
                     }
@@ -353,6 +364,7 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
                     public void onPrepared(MediaPlayer p) {
                         if (player != p) return;
                         playerReady = true;
+                        android.util.Log.i("CharmanderGL", "prepared: " + media.path + " paused=" + paused);
                         if (!paused) {
                             try { p.start(); } catch (Throwable ignored) {}
                         }
@@ -361,14 +373,15 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
                 mp.setOnErrorListener(new MediaPlayer.OnErrorListener() {
                     @Override
                     public boolean onError(MediaPlayer p, int what, int extra) {
-                        // Graceful fallback to static image on unsupported codec so screen is never black
+                        android.util.Log.w("CharmanderGL", "MediaPlayer error what=" + what + " extra=" + extra + " src=" + media.path);
                         videoFirstFrameRendered = true;
                         return true;
                     }
                 });
                 player = mp;
                 mp.prepareAsync();
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                android.util.Log.w("CharmanderGL", "startMediaPlayer failed: " + t.getMessage());
                 videoFirstFrameRendered = true;
             }
         }
@@ -648,47 +661,72 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
     public void onDrawFrame(float dt) {
         elapsedSec += dt;
 
-        // 1. Force reload if user imported custom MP4/GIF/PNG media
+        // 1. Force reload if user imported custom MP4/GIF/PNG media (swap via inactive slot so SurfaceTexture never stalls!)
         if (forceReloadMedia) {
             forceReloadMedia = false;
-            MediaSlot active = slotAIsActive ? slotA : slotB;
+            MediaSlot outgoing = slotAIsActive ? slotA : slotB;
+            MediaSlot incoming = slotAIsActive ? slotB : slotA;
             currentStage = targetStage;
             currentChargingMedia = isCharging;
-            active.load(StageMediaSource.resolve(appContext, currentStage, currentChargingMedia));
+            incoming.load(StageMediaSource.resolve(appContext, currentStage, currentChargingMedia));
+            slotAIsActive = !slotAIsActive;
+            outgoing.stopVideoAndAnim();
+            outgoing.currentKey = null;
             crossfading = false;
             waitingIncomingFirstFrame = false;
             crossfade = 0f;
             hudDirty = true;
         }
 
-        // 2. Evolution Stage Transition (~550ms white-flash bloom, swap media at peak t = 0.5)
+        // 2. Evolution Stage Transition (~550ms white-flash bloom; ALWAYS pre-load on inactive slot so SurfaceTexture never races!)
         if (!evolving && targetStage != currentStage) {
             evolving = true;
             evoElapsed = 0f;
             evoSwappedAtPeak = false;
+            crossfading = false;
+            waitingIncomingFirstFrame = false;
+            crossfade = 0f;
+            MediaSlot incoming = slotAIsActive ? slotB : slotA;
+            currentStage = targetStage;
+            currentChargingMedia = isCharging;
+            incoming.load(StageMediaSource.resolve(appContext, currentStage, currentChargingMedia));
+            hudDirty = true;
         }
         if (evolving) {
             evoElapsed += dt;
+            MediaSlot incomingEvo = slotAIsActive ? slotB : slotA;
+            if (!evoSwappedAtPeak) {
+                incomingEvo.updateFrame();
+            }
             float t = Math.min(1f, evoElapsed / EVOLUTION_DURATION_SEC);
             if (t < 0.5f) {
                 flashAmount = t / 0.5f;
                 flashAmount = flashAmount * flashAmount;
             } else {
+                // Hold white peak briefly if incoming MediaPlayer is still decoding frame 0 (max 0.8s extra)
                 if (!evoSwappedAtPeak) {
-                    evoSwappedAtPeak = true;
-                    currentStage = targetStage;
-                    currentChargingMedia = isCharging;
-                    MediaSlot active = slotAIsActive ? slotA : slotB;
-                    active.load(StageMediaSource.resolve(appContext, currentStage, currentChargingMedia));
-                    crossfading = false;
-                    waitingIncomingFirstFrame = false;
-                    crossfade = 0f;
-                    hudDirty = true;
+                    if (incomingEvo.videoFirstFrameRendered || evoElapsed >= 1.15f) {
+                        evoSwappedAtPeak = true;
+                        MediaSlot outgoing = slotAIsActive ? slotA : slotB;
+                        slotAIsActive = !slotAIsActive;
+                        android.util.Log.i("CharmanderGL", "evoSwap! slotAIsActive=" + slotAIsActive + " stage=" + currentStage + " rendered=" + incomingEvo.videoFirstFrameRendered);
+                        outgoing.stopVideoAndAnim();
+                        outgoing.currentKey = null;
+                        hudDirty = true;
+                        evoElapsed = EVOLUTION_DURATION_SEC * 0.5f;
+                        t = 0.5f;
+                    } else {
+                        flashAmount = 1f;
+                        evoElapsed = Math.min(evoElapsed, 1.15f);
+                        t = 0.5f;
+                    }
                 }
-                float r = (1f - t) / 0.5f;
-                flashAmount = r * r;
+                if (evoSwappedAtPeak) {
+                    float r = (1f - t) / 0.5f;
+                    flashAmount = r * r;
+                }
             }
-            if (t >= 1f) {
+            if (evoSwappedAtPeak && t >= 1f) {
                 evolving = false;
                 flashAmount = 0f;
             }

@@ -98,7 +98,8 @@ public final class StageMediaSource {
         String key = STAGE_KEYS[stage];
         File dir = getUserStagesDir(ctx);
         if (new File(dir, key + "_charging.mp4").exists()) return true;
-        return assetExists(ctx.getAssets(), "stages/" + key + "_charging.mp4");
+        if (assetExists(ctx.getAssets(), "stages/" + key + "_charging.mp4")) return true;
+        return assetExists(ctx.getAssets(), "lwp_" + key + "_charging.mp4");
     }
 
     public static ResolvedMedia resolve(Context ctx, int stage, boolean isCharging) {
@@ -135,7 +136,15 @@ public final class StageMediaSource {
                 return new ResolvedMedia(false, ap, kindForExt(ext), false);
             }
         }
-        // 4. Guaranteed built-in flat HD artwork (idle & charging pairs for all 4 evolutions!)
+        // 4. Guaranteed built-in flat HD looping MP4s (idle & luminous-aura charging pairs!)
+        String builtInMp4 = "lwp_" + key + "_" + state + ".mp4";
+        if (assetExists(am, builtInMp4)) {
+            return new ResolvedMedia(false, builtInMp4, KIND_VIDEO, true);
+        }
+        String fallbackMp4 = "lwp_" + key + "_idle.mp4";
+        if (assetExists(am, fallbackMp4)) {
+            return new ResolvedMedia(false, fallbackMp4, KIND_VIDEO, false);
+        }
         String builtIn = "lwp_" + key + "_" + state + ".jpg";
         if (assetExists(am, builtIn)) {
             return new ResolvedMedia(false, builtIn, KIND_IMAGE, true);

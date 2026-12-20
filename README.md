@@ -2,9 +2,9 @@
 
 All-in-one Pokémon FireRed & Gen 1 Kanto customization suite built specifically for the **Samsung Galaxy S24 Ultra** (QHD+ `1440 × 3120`, One UI 6.1 / One UI 7, Android 15).
 
-## Download Latest All-in-One APK (`v5.3-DexOS-LiveWall` • Build #21)
+## Download Latest All-in-One APK (`v5.4-DexOS-LiveLoops` • Build #22)
 
-- **Latest Release Page:** [v5.3-DexOS-LiveWall (Build #21)](https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest)
+- **Latest Release Page:** [v5.4-DexOS-LiveLoops (Build #22)](https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest)
 - **Direct Latest APK:** [Download `Pokemon_FireRed_S24Ultra_AllInOne.apk`](https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest/download/Pokemon_FireRed_S24Ultra_AllInOne.apk)
 - **Live OTA Update Feed:** [`update.json`](https://raw.githubusercontent.com/Light742/pokemon-firered-s24u-theme/main/update.json)
 
@@ -31,9 +31,10 @@ All-in-one Pokémon FireRed & Gen 1 Kanto customization suite built specifically
    - **Cinematic Neon-Cyan Poké Ball Video Swipe Transition:** Custom 48-frame reference-video scrubber (`pba_00..47.jpg`, trimmed cleanly with zero baked clock/dock frames, only `+719 KB`) — swipe UP plays forward (silk ribbon sweep → neon rim trace → god-rays → pulsing plasma core!), swipe DOWN/Back plays smoothly **in reverse** back to the crisp FireRed wallpaper!
    - **Vertical App List + Rotating Poké Ball Wheel:** All installed S24 apps (auto-themed with all 24 custom FireRed icons!) paired with a spinning 3D FireRed Poké Ball wheel & A–Z scrubber over a translucent neon scrim.
    - **60-Frame Evolution Runner + Glowing Red Poké Ball Release (`v5.1-DexOS-MegaX`):** Full **15-frame transparent animations** for each stage, evenly split across **25% each of the total app-list scroll length**: `0–25%` **Charmander** → `25–50%` **Charmeleon** → `50–75%` **Charizard** → `75–100%` **Mega Charizard X** (blue flames!), with a 4-segment color-coded arc! Crossing any 25% boundary lights the Pokémon silhouette in glowing Poké Ball red under a light beam + shockwave ring and materializes the next Pokémon from a glowing red silhouette into full HD color!
-7. **NEW Evolution Live Wallpaper & Charging Screensaver (`v5.3-DexOS-LiveWall` — Unified OpenGL ES 2.0):**
+7. **Evolution Live Wallpaper & Charging Screensaver (`v5.4-DexOS-LiveLoops` — Unified OpenGL ES 2.0):**
    - **Shared `CharmanderGLRenderer` Engine:** Runs identically across `CharmanderWallpaperService` (Lock + Home Screen, pauses render loop & decoders when hidden), `CharmanderDreamService` (Charging Screensaver with immersive bars + `±8dp` OLED burn-in drift every 2 minutes), and the in-app **`Live Wallpaper & Saver Studio`**.
-   - **Dual-State Crossfade & 4 Cleaned 9:16 Stage Pairs:** Ships with distinct `idle` and glowing `charging` artworks for **Charmander**, **Charmeleon**, **Charizard**, and **Mega Charizard X** (blue-cyan plasma!), with ~`450ms` GPU crossfades (`mix(colorA, colorB, uCrossfade)`), ~`550ms` white-flash evolution bloom, and **dual hardware `MediaPlayer` handoff** (zero black frames) for looping MP4s!
+   - **8 Real Seamless Animated MP4 Loops (`540×960`, 18fps Ping-Pong, `4.90 MB` total):** Converted straight from your 4 real animated GIFs (**Charmander**, **Charmeleon**, **Charizard**, **Mega Charizard X**) with bottom-right static battery badges cleanly erased and **zero loop-seam jump** (`calm → surge → peak → calm → repeat!`).
+   - **Luminous Silhouette-Hugging Charging Aura:** Distinct `_charging.mp4` loops add pure RGB (`gbrp`) dual-radius Gaussian bloom glowing right around each Pokémon & flame (**golden-amber** Charmander, **crimson-orange** Charmeleon, **molten fire** Charizard, **electric cyan-blue plasma** Mega Charizard X!), seamlessly crossfaded via **dual hardware `MediaPlayer` handoff with fresh `SurfaceTexture` per load**!
    - **60fps Procedural Additive GLSL Flame + Tail Calibrator:** Orange/red & electric cyan plasma flame particles, dim ember under `15%`, charging intensity surge (`1.85×` vs `0.75×`), per-stage toggle, **Tap-to-Calibrate** normalized `(tailX, tailY)` coordinates, threshold preset switcher (`0–29/30–59/60–89/90–100%` or `0–25/26–50/51–80/81–100%`), and optional cached HUD overlay (`false` default on Live Wallpaper, `true` on Charging Screensaver).
    - **Custom Media Naming & Import:** Open **FireRed Theme Setup → Open Live Wallpaper & Saver Studio → IMPORT `_IDLE` / `_CHARGING`** to import your own `.mp4`, `.webp`, `.gif`, `.png`, or `.jpg` files per evolution (auto-disables procedural flame when importing baked-flame `_charging.mp4`!). Or place files using:
      - `charmander_charging.mp4` / `charmander_idle.mp4` (or fallback `charmander.mp4`)
