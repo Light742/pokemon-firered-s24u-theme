@@ -134,7 +134,7 @@ public class ThemeSetupActivity extends Activity {
         hTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         hTitle.setTextColor(0xFFFFFFFF);
         TextView hSub = new TextView(this);
-        hSub.setText("ALL-IN-ONE THEME INSTALLER v5.2 • DEX-OS MEGA X");
+        hSub.setText("ALL-IN-ONE THEME INSTALLER v5.3 • DEX-OS LIVEWALL");
         hSub.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         hSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
         hSub.setTextColor(0xFFFFD866);
@@ -210,6 +210,41 @@ public class ThemeSetupActivity extends Activity {
         allLp.topMargin = dp(12);
         heroCard.addView(btnAll, allLp);
         body.addView(heroCard);
+
+        // NEW: Charmander Evolution Live Wallpaper & Charging Screensaver Card
+        LinearLayout lwpCard = new LinearLayout(this);
+        lwpCard.setOrientation(LinearLayout.VERTICAL);
+        lwpCard.setPadding(dp(14), dp(14), dp(14), dp(14));
+        lwpCard.setBackground(new GbaFrameDrawable(GbaFrameDrawable.TYPE_MENU_CARD, GbaPrefs.FRAME_OLED_DARK, d));
+        TextView lwpTitle = new TextView(this);
+        lwpTitle.setText("🔥 EVOLUTION LIVE WALLPAPER & SCREENSAVER");
+        lwpTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        lwpTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        lwpTitle.setTextColor(0xFF5CE1FF);
+        TextView lwpDesc = new TextView(this);
+        lwpDesc.setText("OpenGL ES 2.0 • Charmander → Charmeleon → Charizard → Mega Charizard X • Dual-state charging crossfade, procedural flame, tail calibrator, custom MP4/GIF import & OLED charging saver!");
+        lwpDesc.setTypeface(Typeface.MONOSPACE);
+        lwpDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        lwpDesc.setTextColor(0xFFDFEAF5);
+        LinearLayout.LayoutParams lwpBtnLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lwpBtnLp.topMargin = dp(10);
+        TextView btnLwp = makeButton("✨ OPEN LIVE WALLPAPER & SAVER STUDIO", d);
+        btnLwp.setGravity(Gravity.CENTER);
+        btnLwp.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        btnLwp.setPadding(dp(12), dp(11), dp(12), dp(11));
+        btnLwp.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                GbaSoundEngine.playMenuSelect(ThemeSetupActivity.this);
+                startActivity(new Intent(ThemeSetupActivity.this, LiveWallSetupActivity.class));
+            }
+        });
+        lwpCard.addView(lwpTitle);
+        lwpCard.addView(lwpDesc);
+        lwpCard.addView(btnLwp, lwpBtnLp);
+        LinearLayout.LayoutParams lwpCardLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lwpCardLp.topMargin = dp(10);
+        body.addView(lwpCard, lwpCardLp);
 
         // Horizontal Showcase Strip of Bundled Frameless HD Icons
         HorizontalScrollView iconStripScroll = new HorizontalScrollView(this);

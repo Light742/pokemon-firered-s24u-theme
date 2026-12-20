@@ -3,4 +3,7 @@
     <string name="app_name">PokéComm FireRed</string>
     <string name="statusbar_service_label">Charmander Status Bar Battery</string>
     <string name="statusbar_service_desc">Displays the live full-color Charmander horizontal battery icon directly over the top-right status bar battery indicator. Does not read any screen content or personal data.</string>
+    <string name="lwp_label">Charmander Evolution Live</string>
+    <string name="lwp_desc">Battery-reactive Charmander → Charmeleon → Charizard → Mega Charizard X live wallpaper with dual-state charging crossfades &amp; procedural GLSL flame.</string>
+    <string name="dream_label">Charmander Charging Saver</string>
 </resources>

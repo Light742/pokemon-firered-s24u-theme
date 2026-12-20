@@ -1,8 +1,8 @@
 {
-    "versionCode":  20,
-    "versionName":  "5.2-DexOS-MegaX",
+    "versionCode":  21,
+    "versionName":  "5.3-DexOS-LiveWall",
     "apkUrl":  "https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest/download/Pokemon_FireRed_S24Ultra_AllInOne.apk",
-    "releaseNotes":  "- SPRITE ORIENTATION FIX: Pokemon runner now faces LEFT when scrolling DOWN (clockwise Poke Ball roll physics!) and faces RIGHT when scrolling UP (counterclockwise)\n- Full 60-frame evolution animation (4x15: Charmander -\u003e Charmeleon -\u003e Charizard -\u003e Mega Charizard X) split evenly at 25% each of total app-list scroll length\n- Glowing red Poke Ball release silhouette + light beam + shockwave ring across every 25% transition\n- Verified live with zero crashes on Android 15 (API 35) emulator!",
+    "releaseNotes":  "- NEW EVOLUTION LIVE WALLPAPER \u0026 CHARGING SCREENSAVER (Unified OpenGL ES 2.0): Runs on Lock Screen, Home Screen, and System Charging Screensaver (DreamService with +/-8dp OLED burn-in drift!)\n- DUAL-STATE GPU CROSSFADE: Clean idle/charging artworks for all 4 evolutions (Charmander -\u003e Charmeleon -\u003e Charizard -\u003e Mega Charizard X) + import your own looping _charging.mp4 / _idle.mp4 / WebP / GIF / PNG right inside the app!\n- 60FPS PROCEDURAL FLAME OVERLAY: Additive GLSL orange/red \u0026 electric cyan plasma flame with Tap-to-Calibrate tail coordinates, charging glow pulse \u0026 white-flash evolution bloom!\n- Verified live with zero crashes on Android 15 (API 35) emulator!",
     "mandatory":  false,
-    "sha256":  "469bf8c90d2976b290b7f12486c06bf9900630782601b95378bac78857c2b138"
+    "sha256":  "9f2f6e35a1d3c04b6f8c66ad099c6014d07a6b1e7772b4d82ee7c83e4ac461ac"
 }

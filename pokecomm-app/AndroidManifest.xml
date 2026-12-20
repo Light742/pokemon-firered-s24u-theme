@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.firered.pokecomm"
-    android:versionCode="20"
-    android:versionName="5.2-DexOS-MegaX">
+    android:versionCode="21"
+    android:versionName="5.3-DexOS-LiveWall">
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
 
@@ -311,6 +311,39 @@
                 <data android:scheme="mms" />
                 <data android:scheme="mmsto" />
             </intent-filter>
+        </service>
+        <!-- 6. Charmander Evolution Live Wallpaper & Charging Screensaver (Unified OpenGL ES 2.0) -->
+        <activity
+            android:name=".LiveWallSetupActivity"
+            android:exported="true"
+            android:label="Evolution Live Wallpaper"
+            android:screenOrientation="portrait" />
+
+        <service
+            android:name=".CharmanderWallpaperService"
+            android:exported="true"
+            android:label="@string/lwp_label"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/charmander_wallpaper" />
+        </service>
+
+        <service
+            android:name=".CharmanderDreamService"
+            android:exported="true"
+            android:label="@string/dream_label"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.dream"
+                android:resource="@xml/charmander_dream" />
         </service>
     </application>
 </manifest>
