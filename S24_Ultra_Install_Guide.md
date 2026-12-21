@@ -4,7 +4,7 @@ Welcome to your custom **Pokémon FireRed All-in-One Theme Pack**, crafted speci
 
 ## Fastest Way: Install the Single All-in-One APK (`Pokemon_FireRed_S24Ultra_AllInOne.apk`)
 
-You only need **ONE file** on your phone: **`Pokemon_FireRed_S24Ultra_AllInOne.apk`** (`v5.4-DexOS-LiveLoops`, Build #22, signed Android 15 APK).
+You only need **ONE file** on your phone: **`Pokemon_FireRed_S24Ultra_AllInOne.apk`** (`v5.5-DexOS-InboxSync`, Build #23, signed Android 15 APK).
 
 1. Transfer **`Pokemon_FireRed_S24Ultra_AllInOne.apk`** to your Galaxy S24 Ultra (Quick Share, USB-C, or Google Drive) and tap it in **My Files** to install *(enable "Install unknown apps" for My Files if prompted)*.
 2. Open **`FireRed Theme Setup`** from your Apps screen and tap **`⚡ APPLY FULL FIRERED THEME NOW`**:

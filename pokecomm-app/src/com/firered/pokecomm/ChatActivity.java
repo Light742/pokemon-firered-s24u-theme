@@ -85,6 +85,20 @@ public class ChatActivity extends Activity {
         }
     };
 
+    private final SmsRepository.LiveUpdateListener liveSmsListener = new SmsRepository.LiveUpdateListener() {
+        @Override
+        public void onSmsUpdated(String updatedAddr, long msgId, int newStatus) {
+            if (isFinishing()) return;
+            if (!TextUtils.isEmpty(updatedAddr) && !TextUtils.isEmpty(address)) {
+                String n1 = SmsRepository.normalizeAddress(updatedAddr);
+                String n2 = SmsRepository.normalizeAddress(address);
+                if (!n1.equals(n2)) return;
+            }
+            handler.removeCallbacks(debouncedObserverReload);
+            reloadMessages(newStatus == 0);
+        }
+    };
+
     private final BroadcastReceiver smsRefreshReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
@@ -141,6 +155,7 @@ public class ChatActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        SmsRepository.addLiveListener(liveSmsListener);
         IntentFilter f = new IntentFilter(SmsRepository.ACTION_SMS_UPDATED);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(smsRefreshReceiver, f, Context.RECEIVER_NOT_EXPORTED);
@@ -151,6 +166,7 @@ public class ChatActivity extends Activity {
             SmsRepository.markThreadAsRead(this, address);
             try {
                 getContentResolver().registerContentObserver(Telephony.Sms.CONTENT_URI, true, smsDbObserver);
+                getContentResolver().registerContentObserver(Telephony.MmsSms.CONTENT_URI, true, smsDbObserver);
             } catch (Throwable ignored) {
             }
             reloadMessages(false);
@@ -161,6 +177,7 @@ public class ChatActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        SmsRepository.removeLiveListener(liveSmsListener);
         handler.removeCallbacks(debouncedObserverReload);
         try { unregisterReceiver(smsRefreshReceiver); } catch (Throwable ignored) {}
         try { getContentResolver().unregisterContentObserver(smsDbObserver); } catch (Throwable ignored) {}

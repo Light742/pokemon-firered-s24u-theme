@@ -41,6 +41,22 @@ public final class SmsRepository {
     public static final String ACTION_SMS_SENT = "com.firered.pokecomm.SMS_SENT_STATUS";
     public static final String ACTION_SMS_DELIVERED = "com.firered.pokecomm.SMS_DELIVERED_STATUS";
 
+    // Zero-latency in-process listeners (immune to One UI 7 broadcast batching/delays)
+    public interface LiveUpdateListener {
+        void onSmsUpdated(String address, long msgId, int newStatus);
+    }
+    private static final List<LiveUpdateListener> LIVE_LISTENERS = new ArrayList<>();
+    private static final android.os.Handler MAIN_HANDLER =
+        new android.os.Handler(android.os.Looper.getMainLooper());
+
+    public static synchronized void addLiveListener(LiveUpdateListener l) {
+        if (l != null && !LIVE_LISTENERS.contains(l)) LIVE_LISTENERS.add(l);
+    }
+
+    public static synchronized void removeLiveListener(LiveUpdateListener l) {
+        LIVE_LISTENERS.remove(l);
+    }
+
     public static final int STATUS_NONE = 0;
     public static final int STATUS_SENDING = 1;
     public static final int STATUS_SENT = 2;
@@ -98,6 +114,84 @@ public final class SmsRepository {
     private static long localSeq = 1L;
     private static boolean demoInitialized = false;
     private static List<MessageItem> localSentCache = null;
+    private static List<MessageItem> localIncomingCache = null;
+
+    private static synchronized List<MessageItem> getLocalIncomingList(Context ctx) {
+        if (localIncomingCache != null) return localIncomingCache;
+        localIncomingCache = new ArrayList<>();
+        try {
+            JSONArray arr = new JSONArray(GbaPrefs.getLocalIncomingJson(ctx));
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                MessageItem m = new MessageItem();
+                m.id = o.optLong("id", 0L);
+                m.address = o.optString("addr", "");
+                m.body = o.optString("body", "");
+                m.timestamp = o.optLong("ts", 0L);
+                m.outgoing = false;
+                m.deliveryStatus = STATUS_NONE;
+                if (!TextUtils.isEmpty(m.address) && m.timestamp > 0) {
+                    localIncomingCache.add(m);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return localIncomingCache;
+    }
+
+    private static synchronized void saveLocalIncomingList(Context ctx) {
+        if (localIncomingCache == null) return;
+        while (localIncomingCache.size() > 250) {
+            localIncomingCache.remove(0);
+        }
+        try {
+            JSONArray arr = new JSONArray();
+            for (MessageItem m : localIncomingCache) {
+                JSONObject o = new JSONObject();
+                o.put("id", m.id);
+                o.put("addr", m.address == null ? "" : m.address);
+                o.put("body", m.body == null ? "" : m.body);
+                o.put("ts", m.timestamp);
+                arr.put(o);
+            }
+            GbaPrefs.setLocalIncomingJson(ctx, arr.toString());
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Records a brand-new incoming SMS immediately so DEX INBOX puts it at index 0 (the TOP!)
+     * even before Samsung Messages / Google Messages writes it to Telephony.Sms.
+     */
+    public static synchronized MessageItem recordLocalIncoming(Context ctx, String address, String body, long carrierTs) {
+        if (TextUtils.isEmpty(address)) return null;
+        String norm = normalizeAddress(address);
+        String cleanBody = body == null ? "" : body;
+        long now = System.currentTimeMillis();
+        // Guard against skewed carrier timestamps burying a brand-new message under old chats
+        long effectiveTs = Math.max(carrierTs > 0 ? carrierTs : now, now);
+
+        List<MessageItem> list = getLocalIncomingList(ctx);
+        for (int i = list.size() - 1; i >= Math.max(0, list.size() - 20); i--) {
+            MessageItem prev = list.get(i);
+            if (norm.equals(normalizeAddress(prev.address))
+                && cleanBody.trim().equals(prev.body == null ? "" : prev.body.trim())
+                && Math.abs(effectiveTs - prev.timestamp) <= 15000L) {
+                return prev; // Deduplicate SMS_DELIVER + SMS_RECEIVED
+            }
+        }
+        MessageItem m = new MessageItem();
+        m.id = -Math.abs(now);
+        m.address = address;
+        m.body = cleanBody;
+        m.timestamp = effectiveTs;
+        m.outgoing = false;
+        m.deliveryStatus = STATUS_NONE;
+        list.add(m);
+        saveLocalIncomingList(ctx);
+        return m;
+    }
 
     public static boolean hasReadSmsPermission(Context ctx) {
         return ctx.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED;
@@ -633,8 +727,16 @@ public final class SmsRepository {
                             ti.unreadCount = isUnread ? 1 : 0;
                             ti.avatarResId = pickAvatarForAddress(norm);
                             byAddress.put(norm, ti);
-                        } else if (isUnread) {
-                            existing.unreadCount++;
+                        } else {
+                            if (date > existing.timestamp) {
+                                String cleanBody = body == null ? "" : body;
+                                existing.timestamp = date;
+                                existing.address = addr;
+                                existing.snippet = isOutgoing ? ("You: " + cleanBody) : cleanBody;
+                            }
+                            if (isUnread) {
+                                existing.unreadCount++;
+                            }
                         }
                     }
                 }
@@ -671,6 +773,45 @@ public final class SmsRepository {
             } else if (lm.timestamp >= existing.timestamp - 1500L) {
                 existing.timestamp = Math.max(existing.timestamp, lm.timestamp);
                 existing.snippet = snippet;
+            }
+        }
+
+        // Merge durable LocalIncomingStore items so newly received messages ALWAYS jump straight to the TOP!
+        List<MessageItem> localIncoming = getLocalIncomingList(ctx);
+        for (MessageItem im : localIncoming) {
+            if (TextUtils.isEmpty(im.address)) continue;
+            String norm = normalizeAddress(im.address);
+            if (TextUtils.isEmpty(norm)) continue;
+            String cleanBody = im.body == null ? "" : im.body;
+            long localReadTs = GbaPrefs.getThreadReadTimestamp(ctx, norm);
+            boolean isUnread = im.timestamp > localReadTs;
+
+            ThreadItem existing = byAddress.get(norm);
+            if (existing == null) {
+                ContactProfile cp = resolveContactProfile(ctx, im.address, profileCache);
+                ThreadItem ti = new ThreadItem();
+                ti.address = im.address;
+                ti.displayName = cp.displayName;
+                ti.photoUri = cp.photoUri;
+                ti.isSavedContact = cp.isSavedContact;
+                ti.isStarred = cp.isStarred;
+                ti.subtitle = cp.isSavedContact ? im.address : "S24 SMS";
+                ti.snippet = cleanBody;
+                ti.timestamp = im.timestamp;
+                ti.unreadCount = isUnread ? 1 : 0;
+                ti.avatarResId = pickAvatarForAddress(norm);
+                byAddress.put(norm, ti);
+            } else if (im.timestamp > existing.timestamp + 1500L) {
+                // Newer incoming message not yet reflected in Telephony.Sms (or fresher timestamp)
+                String prevSnip = existing.snippet == null ? "" : existing.snippet.trim();
+                boolean sameAsDbRow = prevSnip.equals(cleanBody.trim())
+                    && Math.abs(im.timestamp - existing.timestamp) <= 120000L;
+                existing.timestamp = im.timestamp;
+                existing.snippet = cleanBody;
+                if (isUnread && !sameAsDbRow) existing.unreadCount++;
+            } else if (Math.abs(im.timestamp - existing.timestamp) <= 1500L && existing.snippet != null && existing.snippet.startsWith("You: ")) {
+                existing.snippet = cleanBody;
+                existing.timestamp = Math.max(existing.timestamp, im.timestamp);
             }
         }
 
@@ -792,6 +933,31 @@ public final class SmsRepository {
                 copy.deliveryStatus = lm.deliveryStatus;
                 copy.errorDetail = lm.errorDetail;
                 copy.providerUri = lm.providerUri;
+                dbList.add(copy);
+            }
+        }
+
+        // Merge durable LocalIncomingStore items for this thread (deduplicating against Telephony.Sms)
+        for (MessageItem im : getLocalIncomingList(ctx)) {
+            if (!targetNorm.equals(normalizeAddress(im.address))) continue;
+            String imTrim = im.body == null ? "" : im.body.trim();
+            boolean existsInDb = false;
+            for (MessageItem dm : dbList) {
+                if (dm.outgoing) continue;
+                String dmTrim = dm.body == null ? "" : dm.body.trim();
+                if (imTrim.equals(dmTrim) && Math.abs(dm.timestamp - im.timestamp) <= 120000L) {
+                    existsInDb = true;
+                    break;
+                }
+            }
+            if (!existsInDb) {
+                MessageItem copy = new MessageItem();
+                copy.id = im.id;
+                copy.address = im.address;
+                copy.body = im.body;
+                copy.timestamp = im.timestamp;
+                copy.outgoing = false;
+                copy.deliveryStatus = STATUS_NONE;
                 dbList.add(copy);
             }
         }
@@ -986,7 +1152,23 @@ public final class SmsRepository {
         }
     }
 
-    public static void notifyAppSmsUpdated(Context ctx, String address, long msgId, int newStatus, String errorDetail) {
+    public static void notifyAppSmsUpdated(Context ctx, final String address, final long msgId, final int newStatus, String errorDetail) {
+        // 1. Fire immediate in-process listeners on the main thread (0ms UI refresh!)
+        final List<LiveUpdateListener> snapshot;
+        synchronized (SmsRepository.class) {
+            snapshot = new ArrayList<>(LIVE_LISTENERS);
+        }
+        if (!snapshot.isEmpty()) {
+            MAIN_HANDLER.post(new Runnable() {
+                @Override
+                public void run() {
+                    for (LiveUpdateListener l : snapshot) {
+                        try { l.onSmsUpdated(address, msgId, newStatus); } catch (Throwable ignored) {}
+                    }
+                }
+            });
+        }
+        // 2. Also send package-scoped broadcast for any other component
         Intent refresh = new Intent(ACTION_SMS_UPDATED);
         refresh.setPackage(ctx.getPackageName());
         if (!TextUtils.isEmpty(address)) refresh.putExtra("address", address);

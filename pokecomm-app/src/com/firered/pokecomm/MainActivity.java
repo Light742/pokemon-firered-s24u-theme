@@ -111,6 +111,16 @@ public class MainActivity extends Activity {
         }
     };
 
+    private final SmsRepository.LiveUpdateListener liveSmsListener = new SmsRepository.LiveUpdateListener() {
+        @Override
+        public void onSmsUpdated(String address, long msgId, int newStatus) {
+            uiHandler.removeCallbacks(debouncedInboxRefresh);
+            if (!isFinishing() && (activeTab == TAB_INBOX || activeTab == TAB_TRAINER)) {
+                renderActiveTab();
+            }
+        }
+    };
+
     private final BroadcastReceiver smsRefreshReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
@@ -150,6 +160,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        SmsRepository.addLiveListener(liveSmsListener);
         IntentFilter f = new IntentFilter(SmsRepository.ACTION_SMS_UPDATED);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(smsRefreshReceiver, f, Context.RECEIVER_NOT_EXPORTED);
@@ -158,6 +169,7 @@ public class MainActivity extends Activity {
         }
         try {
             getContentResolver().registerContentObserver(Telephony.Sms.CONTENT_URI, true, smsDbObserver);
+            getContentResolver().registerContentObserver(Telephony.MmsSms.CONTENT_URI, true, smsDbObserver);
         } catch (Throwable ignored) {
         }
         renderActiveTab();
@@ -166,6 +178,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        SmsRepository.removeLiveListener(liveSmsListener);
         uiHandler.removeCallbacks(debouncedInboxRefresh);
         try { unregisterReceiver(smsRefreshReceiver); } catch (Throwable ignored) {}
         try { getContentResolver().unregisterContentObserver(smsDbObserver); } catch (Throwable ignored) {}
@@ -574,6 +587,7 @@ public class MainActivity extends Activity {
         filterThreads("");
         final InboxAdapter adapter = new InboxAdapter();
         lv.setAdapter(adapter);
+        lv.setSelection(0); // Always anchor newest incoming conversation at the very top!
         lv.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             @Override public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
                 openThread(filteredThreads.get(position));

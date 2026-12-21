@@ -40,13 +40,19 @@ public class SmsReceiver extends BroadcastReceiver {
             }
         }
         String body = fullBody.toString();
+        long now = System.currentTimeMillis();
+        long effectiveTs = Math.max(ts > 0 ? ts : now, now);
+
+        // Always persist durably into LocalIncomingStore so DEX INBOX puts this message at the TOP
+        // immediately (0ms!) whether or not PokéComm is the Android Default SMS App!
+        SmsRepository.recordLocalIncoming(context, sender, body, effectiveTs);
 
         if (isDeliver && SmsRepository.isDefaultSmsApp(context)) {
             SmsRepository.insertSystemSms(
                 context,
                 sender,
                 body,
-                ts > 0 ? ts : System.currentTimeMillis(),
+                effectiveTs,
                 Telephony.Sms.MESSAGE_TYPE_INBOX,
                 Telephony.Sms.STATUS_NONE,
                 -1
@@ -56,7 +62,17 @@ public class SmsReceiver extends BroadcastReceiver {
         GbaSoundEngine.playReceiveChime(context);
         showNotification(context, sender, body);
 
-        SmsRepository.notifyAppSmsUpdated(context, sender, -1L, 0, null);
+        final Context appCtx = context.getApplicationContext();
+        final String fSender = sender;
+        SmsRepository.notifyAppSmsUpdated(appCtx, fSender, -1L, 0, null);
+
+        // Delayed reconciliation ping once Samsung/Google Messages finishes writing to Telephony.Sms
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                SmsRepository.notifyAppSmsUpdated(appCtx, fSender, -1L, 0, null);
+            }
+        }, 1600L);
     }
 
     private void showNotification(Context ctx, String sender, String body) {

@@ -1,8 +1,8 @@
 {
-    "versionCode":  22,
-    "versionName":  "5.4-DexOS-LiveLoops",
+    "versionCode":  23,
+    "versionName":  "5.5-DexOS-InboxSync",
     "apkUrl":  "https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest/download/Pokemon_FireRed_S24Ultra_AllInOne.apk",
-    "releaseNotes":  "- REAL ANIMATED MP4 LOOPS (ALL 4 EVOLUTIONS!): Converted all 4 animated GIFs (Charmander, Charmeleon, Charizard, Mega Charizard X) into silky 540x960 seamless ping-pong H.264 MP4 loops with static corner battery badges cleanly removed!\n- LUMINOUS CHARGING AURA: Distinct _charging.mp4 loops feature silhouette-hugging golden-amber, crimson-orange, molten fire, and electric cyan-blue Gaussian bloom auras that crossfade smoothly via dual hardware MediaPlayer handoff when plugging/unplugging!\n- Auto-defaults procedural flame overlay OFF when using animated MP4 flames (still toggleable ON anytime in Live Wallpaper \u0026 Saver Studio)\n- Verified live with zero crashes on Android 15 (API 35) emulator!",
+    "releaseNotes":  "- FIXED INCOMING SMS LIVE SYNC \u0026 TOP SORTING: Added durable LocalIncomingStore in SmsRepository so new incoming messages ALWAYS appear at 0ms at the very TOP of DEX INBOX (index 0) and inside DEX CHAT — even if Samsung/Google Messages is Default SMS App or carrier clock is skewed!\n- Zero-latency in-process LiveUpdateListener + Telephony.MmsSms observer + SMS_RECEIVED priority=999 + 1.6s database reconciliation ping\n- Includes all 8 seamless animated MP4 live wallpaper \u0026 charging-aura loops from v5.4!\n- Verified live with real simulated incoming SMS on Android 15 (API 35) emulator (zero crashes!)",
     "mandatory":  false,
-    "sha256":  "abf98a40c57c8c3ffe5745790b8cd55f5fd7e0fd9936fef8619cec7af9ff5fb3"
+    "sha256":  "eb3abe9a7802ff4543a1315d4e721db3a2dfa9549c2c9ab69e0c98b9edef369f"
 }

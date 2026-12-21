@@ -211,6 +211,16 @@ public final class GbaPrefs {
         sp(c).edit().putString("local_sent_sms_v1", json == null ? "[]" : json).apply();
     }
 
+    // Durable store for newly received SMS so incoming messages appear INSTANTLY at the top
+    // of DEX INBOX even before the stock SMS app writes them to Telephony.Sms!
+    public static String getLocalIncomingJson(Context c) {
+        return sp(c).getString("local_incoming_sms_v1", "[]");
+    }
+
+    public static void setLocalIncomingJson(Context c, String json) {
+        sp(c).edit().putString("local_incoming_sms_v1", json == null ? "[]" : json).apply();
+    }
+
     // Per-thread local "last read timestamp" so unread badges clear even when not Default SMS App
     public static long getThreadReadTimestamp(Context c, String normAddr) {
         if (normAddr == null || normAddr.isEmpty()) return 0L;
