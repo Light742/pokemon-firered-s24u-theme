@@ -2,9 +2,9 @@
 
 All-in-one Pokémon FireRed & Gen 1 Kanto customization suite built specifically for the **Samsung Galaxy S24 Ultra** (QHD+ `1440 × 3120`, One UI 6.1 / One UI 7, Android 15).
 
-## Download Latest All-in-One APK (`v5.5-DexOS-InboxSync` • Build #23)
+## Download Latest All-in-One APK (`v5.6-DexOS-Icons` • Build #24)
 
-- **Latest Release Page:** [v5.5-DexOS-InboxSync (Build #23)](https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest)
+- **Latest Release Page:** [v5.6-DexOS-Icons (Build #24)](https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest)
 - **Direct Latest APK:** [Download `Pokemon_FireRed_S24Ultra_AllInOne.apk`](https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest/download/Pokemon_FireRed_S24Ultra_AllInOne.apk)
 - **Live OTA Update Feed:** [`update.json`](https://raw.githubusercontent.com/Light742/pokemon-firered-s24u-theme/main/update.json)
 
@@ -15,8 +15,8 @@ All-in-one Pokémon FireRed & Gen 1 Kanto customization suite built specifically
 ## What's Inside the Single APK
 
 1. **1-Tap QHD+ AMOLED Wallpapers:** Charizard Volcanic Sky Lock Screen + Obsidian Embossed Poké Ball Home Screen (`1440 × 3120`).
-2. **23+ Frameless Transparent HD Gen 1 App Icons** *(auto-registered Android Icon Pack for Samsung Good Lock → Theme Park)*:
-   - Core Samsung/Android apps + custom Gen 1 logos for **Facebook (Squirtle)**, **YouTube (Charizard)**, **Messenger (Pikachu)**, **ChatGPT (Alakazam)**, **Gemini (Mew)**, and **GCash (Meowth)**.
+2. **29+ Frameless Transparent HD Pokémon App Icons** *(auto-registered Android Icon Pack for Samsung Good Lock → Theme Park + FireRed Home Launcher)*:
+   - Core Samsung/Android apps + custom logos for **Facebook (Squirtle)**, **YouTube (Charizard)**, **Messenger (Pikachu)**, **ChatGPT (Alakazam)**, **Gemini (Mew)**, **GCash (Meowth)**, **TikTok (Bulbasaur)**, **Gmail (Squirtle)**, **X (Greninja)**, **Fili TV Mobile (Totodile)**, **Airbnb (Pidgey)**, and **Chrome (Poliwhirl)**!
 3. **Cute Peeking Charmander Status Bar Battery Replacement:** Live horizontal battery overlay replacing Samsung's top-right status bar battery pill with real-time `X / Y / Size / Cover Mask / Bar Color` calibration controls.
 4. **8 Modern HD Gen 1 Pokémon Quick Panel Tiles:** Charmander (Flashlight), Magnemite (Wi-Fi), Pikachu (Bluetooth), Pidgeot (Flight Mode), Snorlax (Power Save), Abra (Location), Jigglypuff (Sound/Vibrate), and Poliwhirl (Auto-Rotate).
 5. **Modern `DEX-OS v5.2 Pro` Pokédex Messenger & Pokédex Contacts (`v4.4`):**

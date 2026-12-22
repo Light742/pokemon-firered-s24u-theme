@@ -134,7 +134,7 @@ public class ThemeSetupActivity extends Activity {
         hTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         hTitle.setTextColor(0xFFFFFFFF);
         TextView hSub = new TextView(this);
-        hSub.setText("ALL-IN-ONE THEME INSTALLER v5.5 • DEX-OS INBOXSYNC");
+        hSub.setText("ALL-IN-ONE THEME INSTALLER v5.6 • DEX-OS ICONS");
         hSub.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         hSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
         hSub.setTextColor(0xFFFFD866);
@@ -253,6 +253,8 @@ public class ThemeSetupActivity extends Activity {
         strip.setOrientation(LinearLayout.HORIZONTAL);
         strip.setPadding(dp(4), dp(12), dp(4), dp(8));
         int[] previewIcons = new int[] {
+            R.drawable.ic_fr_tiktok, R.drawable.ic_fr_gmail, R.drawable.ic_fr_x,
+            R.drawable.ic_fr_fili_tv, R.drawable.ic_fr_airbnb, R.drawable.ic_fr_chrome,
             R.drawable.ic_fr_facebook, R.drawable.ic_fr_youtube, R.drawable.ic_fr_messenger,
             R.drawable.ic_fr_chatgpt, R.drawable.ic_fr_gemini, R.drawable.ic_fr_gcash,
             R.drawable.ic_fr_phone, R.drawable.ic_fr_messages, R.drawable.ic_fr_camera,
@@ -292,7 +294,7 @@ public class ThemeSetupActivity extends Activity {
         // Step 2 Card: Samsung Good Lock Theme Park (Auto-Registered Icon Pack!)
         badgeIcons = makeStatusBadge("ICON PACK READY");
         body.addView(makeStepCard(
-            "2. APPLY ALL 23+ GEN 1 ICONS (THEME PARK)",
+            "2. APPLY ALL 29+ POKÉMON ICONS (THEME PARK)",
             "Includes Core S24 Ultra apps + Facebook (Squirtle), YouTube (Charizard), Messenger (Pikachu), ChatGPT (Alakazam), Gemini (Mew) & GCash (Meowth)! Pick 'PokéComm FireRed' under Iconpack.",
             badgeIcons,
             "OPEN SAMSUNG THEME PARK",

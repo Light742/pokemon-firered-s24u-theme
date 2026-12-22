@@ -27,4 +27,11 @@
     <item drawable="ic_fr_chatgpt" />
     <item drawable="ic_fr_gemini" />
     <item drawable="ic_fr_gcash" />
+    <category title="More Pokémon — Social, Travel, TV &amp; Web" />
+    <item drawable="ic_fr_tiktok" />
+    <item drawable="ic_fr_gmail" />
+    <item drawable="ic_fr_x" />
+    <item drawable="ic_fr_fili_tv" />
+    <item drawable="ic_fr_airbnb" />
+    <item drawable="ic_fr_chrome" />
 </resources>

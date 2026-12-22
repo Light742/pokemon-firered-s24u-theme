@@ -74,7 +74,9 @@ public final class AppCatalogRepository {
         PACKAGE_ICON_MAP.put("com.google.android.apps.nbu.files", R.drawable.ic_fr_my_files);
 
         PACKAGE_ICON_MAP.put("com.sec.android.app.sbrowser", R.drawable.ic_fr_browser);
-        PACKAGE_ICON_MAP.put("com.android.chrome", R.drawable.ic_fr_browser);
+        PACKAGE_ICON_MAP.put("com.android.chrome", R.drawable.ic_fr_chrome);
+        PACKAGE_ICON_MAP.put("com.chrome.beta", R.drawable.ic_fr_chrome);
+        PACKAGE_ICON_MAP.put("com.chrome.dev", R.drawable.ic_fr_chrome);
 
         PACKAGE_ICON_MAP.put("com.android.vending", R.drawable.ic_fr_play_store);
         PACKAGE_ICON_MAP.put("com.sec.android.app.samsungapps", R.drawable.ic_fr_play_store);
@@ -113,6 +115,22 @@ public final class AppCatalogRepository {
         PACKAGE_ICON_MAP.put("com.google.android.googlequicksearchbox", R.drawable.ic_fr_browser);
 
         PACKAGE_ICON_MAP.put("com.globe.gcash.android", R.drawable.ic_fr_gcash);
+
+        // 6 New Custom Pokémon Icons (TikTok/Bulbasaur, Gmail/Squirtle, X/Greninja, Fili TV/Totodile, Airbnb/Pidgey, Chrome/Poliwhirl)
+        PACKAGE_ICON_MAP.put("com.zhiliaoapp.musically", R.drawable.ic_fr_tiktok);
+        PACKAGE_ICON_MAP.put("com.ss.android.ugc.trill", R.drawable.ic_fr_tiktok);
+        PACKAGE_ICON_MAP.put("com.zhiliaoapp.musically.go", R.drawable.ic_fr_tiktok);
+
+        PACKAGE_ICON_MAP.put("com.google.android.gm", R.drawable.ic_fr_gmail);
+
+        PACKAGE_ICON_MAP.put("com.twitter.android", R.drawable.ic_fr_x);
+
+        PACKAGE_ICON_MAP.put("com.filitv.mobile", R.drawable.ic_fr_fili_tv);
+        PACKAGE_ICON_MAP.put("com.filitv.app", R.drawable.ic_fr_fili_tv);
+        PACKAGE_ICON_MAP.put("com.playfilitv.app", R.drawable.ic_fr_fili_tv);
+        PACKAGE_ICON_MAP.put("com.fili.tv", R.drawable.ic_fr_fili_tv);
+
+        PACKAGE_ICON_MAP.put("com.airbnb.android", R.drawable.ic_fr_airbnb);
     }
 
     public static synchronized void invalidateCache() {
@@ -120,13 +138,33 @@ public final class AppCatalogRepository {
     }
 
     public static int resolveCustomIcon(String pkgName, String className) {
+        return resolveCustomIcon(pkgName, className, null);
+    }
+
+    public static int resolveCustomIcon(String pkgName, String className, String label) {
         if ("com.firered.pokecomm".equals(pkgName)) {
             if (className != null && className.contains("ThemeSetupActivity")) return R.drawable.ic_fr_settings;
             if (className != null && className.contains("ContactsLauncherActivity")) return R.drawable.ic_fr_contacts;
             return R.drawable.ic_fr_messages;
         }
         Integer res = PACKAGE_ICON_MAP.get(pkgName);
-        return res == null ? 0 : res;
+        if (res != null) return res;
+
+        // Smart label-based fallback for sideloaded apps (like Fili TV Mobile) with custom package IDs
+        if (!TextUtils.isEmpty(label)) {
+            String low = label.trim().toLowerCase(Locale.US);
+            if (low.contains("fili tv") || low.contains("filitv")) return R.drawable.ic_fr_fili_tv;
+            if (low.equals("tiktok") || low.contains("tiktok lite")) return R.drawable.ic_fr_tiktok;
+            if (low.equals("gmail")) return R.drawable.ic_fr_gmail;
+            if (low.equals("x") || low.equals("twitter")) return R.drawable.ic_fr_x;
+            if (low.equals("airbnb")) return R.drawable.ic_fr_airbnb;
+            if (low.equals("chrome")) return R.drawable.ic_fr_chrome;
+        }
+        if (pkgName != null) {
+            String pl = pkgName.toLowerCase(Locale.US);
+            if (pl.contains("filitv") || pl.contains("fili.tv")) return R.drawable.ic_fr_fili_tv;
+        }
+        return 0;
     }
 
     public static synchronized List<AppEntry> loadAllApps(Context ctx, boolean forceRefresh) {
@@ -157,7 +195,7 @@ public final class AppCatalogRepository {
                 e.label = lbl;
                 e.packageName = pkg;
                 e.className = cls;
-                e.customIconResId = resolveCustomIcon(pkg, cls);
+                e.customIconResId = resolveCustomIcon(pkg, cls, lbl);
                 e.isCustomThemed = e.customIconResId != 0;
                 out.add(e);
             }

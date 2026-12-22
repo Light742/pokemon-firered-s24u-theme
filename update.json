@@ -1,8 +1,8 @@
 {
-    "versionCode":  23,
-    "versionName":  "5.5-DexOS-InboxSync",
+    "versionCode":  24,
+    "versionName":  "5.6-DexOS-Icons",
     "apkUrl":  "https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest/download/Pokemon_FireRed_S24Ultra_AllInOne.apk",
-    "releaseNotes":  "- FIXED INCOMING SMS LIVE SYNC \u0026 TOP SORTING: Added durable LocalIncomingStore in SmsRepository so new incoming messages ALWAYS appear at 0ms at the very TOP of DEX INBOX (index 0) and inside DEX CHAT — even if Samsung/Google Messages is Default SMS App or carrier clock is skewed!\n- Zero-latency in-process LiveUpdateListener + Telephony.MmsSms observer + SMS_RECEIVED priority=999 + 1.6s database reconciliation ping\n- Includes all 8 seamless animated MP4 live wallpaper \u0026 charging-aura loops from v5.4!\n- Verified live with real simulated incoming SMS on Android 15 (API 35) emulator (zero crashes!)",
+    "releaseNotes":  "- 6 NEW MODERN HD POKEMON CUSTOM APP ICONS (now 29+ total!): TikTok (Bulbasaur), Gmail (Squirtle), X (Greninja), Fili TV Mobile (Totodile), Airbnb (Pidgey), and Chrome (Poliwhirl)!\n- Wired into BOTH the Icon Pack (Samsung Good Lock Theme Park / Nova / Lawnchair / Niagara) AND FireRed Home Launcher with smart label matching for sideloaded Fili TV Mobile!\n- Includes everything from v5.5: Live incoming SMS sync at top of DEX INBOX, 8 seamless animated MP4 live wallpaper \u0026 luminous charging-aura loops, and 60-frame evolution wheel!\n- Verified live with zero crashes on Android 15 (API 35) emulator!",
     "mandatory":  false,
-    "sha256":  "eb3abe9a7802ff4543a1315d4e721db3a2dfa9549c2c9ab69e0c98b9edef369f"
+    "sha256":  "07932f2d8de403f8e41a0e887b573756e133e552590def21f76f54487f9f323c"
 }
