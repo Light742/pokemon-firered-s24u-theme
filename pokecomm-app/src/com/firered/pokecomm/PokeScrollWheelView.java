@@ -113,6 +113,15 @@ public final class PokeScrollWheelView extends View {
     private final float[] sparkY = new float[SPARK_COUNT];
     private int nextSpark = 0;
 
+    // Gentle Route 1 drifting golden-lime forest fireflies
+    private static final int FLY_COUNT = 9;
+    private final float[] flyX = { 0.18f, 0.72f, 0.34f, 0.85f, 0.24f, 0.62f, 0.45f, 0.78f, 0.14f };
+    private final float[] flyY = { 0.16f, 0.22f, 0.31f, 0.38f, 0.46f, 0.72f, 0.80f, 0.88f, 0.92f };
+    private final float[] flyPhase = { 0.2f, 1.5f, 2.8f, 4.1f, 5.2f, 0.9f, 2.1f, 3.6f, 4.9f };
+    private final Path grassCapPath = new Path();
+    private final RectF rpgBarRect = new RectF();
+    private float ambientTime = 0f;
+
     private final Runnable tickRunnable = new Runnable() {
         @Override
         public void run() {
@@ -127,6 +136,7 @@ public final class PokeScrollWheelView extends View {
 
             float absV = Math.abs(velocityPxPerSec);
             smoothSpeed += (absV - smoothSpeed) * Math.min(1f, dt * 8f);
+            ambientTime += dt;
 
             // Check desired stage from user preference or equal 25% scroll bands
             int desiredStage = resolveDesiredStage();
@@ -446,6 +456,18 @@ public final class PokeScrollWheelView extends View {
         float tp = transActive ? Math.max(0f, Math.min(1f, transElapsed / TRANS_DURATION_SEC)) : 0f;
         int visualStage = transActive ? (tp < 0.48f ? fromStage : toStage) : activeStage;
 
+        // 0. Gentle drifting Route 1 forest fireflies
+        paint.setStyle(Paint.Style.FILL);
+        for (int i = 0; i < FLY_COUNT; i++) {
+            float fx = (flyX[i] + (float) Math.sin(ambientTime * 0.65f + flyPhase[i]) * 0.05f) * w;
+            float fy = (flyY[i] + (float) Math.cos(ambientTime * 0.48f + flyPhase[i]) * 0.025f) * h;
+            float glow = 0.45f + 0.55f * (float) Math.sin(ambientTime * 2.2f + flyPhase[i] * 1.7f);
+            paint.setColor((Math.round(glow * 120f) << 24) | 0xD8FF6B);
+            c.drawCircle(fx, fy, 4.8f * d, paint);
+            paint.setColor((Math.round(glow * 235f) << 24) | 0xFFF2A6);
+            c.drawCircle(fx, fy, 1.8f * d, paint);
+        }
+
         // 1. Dynamic Aura behind the spinning Poké Ball (flares bright crimson during release!)
         float energy = Math.min(1f, smoothSpeed / 1500f);
         float flashIntensity = transActive ? (float) Math.sin(tp * Math.PI) : 0f;
@@ -493,23 +515,26 @@ public final class PokeScrollWheelView extends View {
             c.restore();
         }
 
-        // 4. Current Alphabet Letter floating badge on the left edge of the dial
-        float letterAngleRad = (float) Math.toRadians(118f + scrollFraction * totalArc);
-        float lx = ballCx + (float) Math.cos(letterAngleRad) * (trackR + 14f * d);
-        float ly = ballCy + (float) Math.sin(letterAngleRad) * (trackR + 14f * d);
+        // 3b. Nostalgic Route 1 Mossy Grass Ledge Cap curving across the top rim of the Poké Ball!
+        drawGrassRim(c, ballCx, ballCy, ballRadius, d, 212f, 328f, true);
+        drawGrassRim(c, ballCx, ballCy, ballRadius, d, 68f, 126f, false);
+
+        // 4. Current Alphabet Letter pill tucked cleanly on the visible bottom-left rim
+        float lx = Math.max(16f * d, ballCx - ballRadius * 0.62f);
+        float ly = ballCy + ballRadius * 0.86f;
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(0xFF140E18);
-        c.drawCircle(lx, ly, 12f * d, paint);
+        paint.setColor(0xE816222C);
+        c.drawCircle(lx, ly, 11.5f * d, paint);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(1.6f * d);
+        paint.setStrokeWidth(1.5f * d);
         paint.setColor(STAGE_LABEL_COLORS[visualStage]);
-        c.drawCircle(lx, ly, 12f * d, paint);
+        c.drawCircle(lx, ly, 11.5f * d, paint);
 
         textPaint.setTextAlign(Paint.Align.CENTER);
         textPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
-        textPaint.setTextSize(11.5f * d);
+        textPaint.setTextSize(10.5f * d);
         textPaint.setColor(STAGE_LABEL_COLORS[visualStage]);
-        c.drawText(activeLetter, lx, ly + 4f * d, textPaint);
+        c.drawText(activeLetter, lx, ly + 3.8f * d, textPaint);
 
         // 5. Companion Position & 15-Frame Index
         int frameIdx = ((int) animPhase) % FRAMES_PER_STAGE;
@@ -628,17 +653,98 @@ public final class PokeScrollWheelView extends View {
             }
         }
 
-        // 6. Stage Name & Scroll Share Percentage tucked below the Poké Ball
+        // 6. Stage Name + Nostalgic Dual HP / EXP Bars tucked below the Poké Ball
         String dirArrow = smoothSpeed > 12f ? (facingDir < 0 ? " ↻" : " ↺") : "";
         int pct = Math.round(scrollFraction * 100f);
+        float labelCx = w * 0.50f;
+        float nameY = ballCy + ballRadius + 19f * d;
         textPaint.setTextAlign(Paint.Align.CENTER);
         textPaint.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
         textPaint.setTextSize(9.5f * d);
         textPaint.setColor(transActive ? 0xFFFF7A85 : STAGE_LABEL_COLORS[visualStage]);
-        c.drawText(STAGE_NAMES[visualStage] + dirArrow, w * 0.52f, ballCy + ballRadius + 19f * d, textPaint);
+        c.drawText(STAGE_NAMES[visualStage] + dirArrow, labelCx, nameY, textPaint);
 
-        textPaint.setTextSize(8f * d);
-        textPaint.setColor(0xB3C8D8EA);
-        c.drawText(pct + "%  •  STAGE " + (visualStage + 1) + "/4", w * 0.52f, ballCy + ballRadius + 31f * d, textPaint);
+        textPaint.setTextSize(7.6f * d);
+        textPaint.setColor(0xCCE0ECF7);
+        c.drawText(pct + "%  •  STAGE " + (visualStage + 1) + "/4", labelCx, nameY + 11f * d, textPaint);
+
+        // Classic FireRed HP bar (full emerald green health) & EXP bar (scroll progress 0..100%!)
+        float barW = Math.min(w * 0.62f, 82f * d);
+        float bx0 = labelCx - barW * 0.5f + 10f * d;
+        float bx1 = bx0 + barW;
+        drawMiniRpgBar(c, "HP", bx0, nameY + 17f * d, bx1, 5.2f * d, 0.92f, 0xFF52E87A, d);
+        float expFrac = Math.max(0.06f, (scrollFraction * 4f) - (float) Math.floor(scrollFraction * 3.999f));
+        if (pct >= 100) expFrac = 1f;
+        drawMiniRpgBar(c, "EXP", bx0, nameY + 26f * d, bx1, 5.0f * d, expFrac, STAGE_AURA_COLORS[visualStage] | 0xFF000000, d);
+    }
+
+    private void drawMiniRpgBar(Canvas c, String label, float bx0, float topY, float bx1, float bh, float frac, int fillCol, float d) {
+        textPaint.setTextAlign(Paint.Align.RIGHT);
+        textPaint.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
+        textPaint.setTextSize(6.8f * d);
+        textPaint.setColor(0xFFE8C678);
+        c.drawText(label, bx0 - 3.5f * d, topY + bh - 0.2f * d, textPaint);
+
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xDD101820);
+        rpgBarRect.set(bx0 - 1f * d, topY - 1f * d, bx1 + 1f * d, topY + bh + 1f * d);
+        c.drawRoundRect(rpgBarRect, 3f * d, 3f * d, paint);
+
+        paint.setColor(0xFF283541);
+        rpgBarRect.set(bx0, topY, bx1, topY + bh);
+        c.drawRoundRect(rpgBarRect, 2.5f * d, 2.5f * d, paint);
+
+        float endX = bx0 + (bx1 - bx0) * Math.max(0.04f, Math.min(1f, frac));
+        paint.setColor(fillCol);
+        rpgBarRect.set(bx0, topY, endX, topY + bh);
+        c.drawRoundRect(rpgBarRect, 2.5f * d, 2.5f * d, paint);
+
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(0.75f * d);
+        paint.setColor(0xAAFFECC4);
+        rpgBarRect.set(bx0 - 0.6f * d, topY - 0.6f * d, bx1 + 0.6f * d, topY + bh + 0.6f * d);
+        c.drawRoundRect(rpgBarRect, 3f * d, 3f * d, paint);
+    }
+
+    private void drawGrassRim(Canvas c, float cx, float cy, float radius, float d, float startDeg, float endDeg, boolean topArc) {
+        int steps = topArc ? 20 : 12;
+        int[] greens = { 0xFF2D6639, 0xFF47944C, 0xFF72C45B };
+        paint.setStyle(Paint.Style.FILL);
+
+        // Soft mossy dirt base strip
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth((topArc ? 7.5f : 5.5f) * d);
+        paint.setColor(topArc ? 0xCC563B28 : 0x993E2B1E);
+        rpgBarRect.set(cx - radius, cy - radius, cx + radius, cy + radius);
+        c.drawArc(rpgBarRect, startDeg + 4f, (endDeg - startDeg) - 8f, false, paint);
+
+        // Individual grass blades fanning radially off the Poké Ball edge!
+        paint.setStyle(Paint.Style.FILL);
+        for (int i = 0; i < steps; i++) {
+            float t = i / (float) (steps - 1);
+            float deg = startDeg + t * (endDeg - startDeg);
+            double rad = Math.toRadians(deg);
+            float nx = (float) Math.cos(rad);
+            float ny = (float) Math.sin(rad);
+            float tx = -ny;
+            float ty = nx;
+
+            float arch = (float) Math.sin(t * Math.PI);
+            float bladeH = (topArc ? 11.5f : 7.5f) * d * (0.45f + 0.55f * arch) * (((i % 3) == 0) ? 1.15f : 0.85f);
+            float halfW = (topArc ? 4.4f : 3.4f) * d;
+            float baseX = cx + nx * (radius - 2.5f * d);
+            float baseY = cy + ny * (radius - 2.5f * d);
+            float tipX = cx + nx * (radius + bladeH) + tx * ((i % 2 == 0) ? 2.5f : -2.5f) * d;
+            float tipY = cy + ny * (radius + bladeH) + ty * ((i % 2 == 0) ? 2.5f : -2.5f) * d;
+
+            grassCapPath.reset();
+            grassCapPath.moveTo(baseX - tx * halfW, baseY - ty * halfW);
+            grassCapPath.lineTo(tipX, tipY);
+            grassCapPath.lineTo(baseX + tx * halfW, baseY + ty * halfW);
+            grassCapPath.close();
+
+            paint.setColor(greens[i % greens.length]);
+            c.drawPath(grassCapPath, paint);
+        }
     }
 }

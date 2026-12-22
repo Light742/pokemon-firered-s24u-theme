@@ -284,12 +284,20 @@ public class FireRedHomeActivity extends Activity {
         root.addView(homeCol, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // 4. Vertical App List Drawer + Right-Side Rotating Poké Ball & Dynamic Evolution Runner
+        // 4. Vertical App List Drawer + Route 1 Forest Backdrop + Rotating Poké Ball & Dynamic Evolution Runner
+        final FrameLayout drawerFrame = new FrameLayout(this);
+        drawerFrame.setVisibility(View.INVISIBLE);
+        drawerFrame.setAlpha(0f);
+
+        ImageView forestBg = new ImageView(this);
+        forestBg.setImageResource(R.drawable.drawer_bg_route1);
+        forestBg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        drawerFrame.addView(forestBg, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
         final LinearLayout drawer = new LinearLayout(this);
         drawer.setOrientation(LinearLayout.VERTICAL);
-        drawer.setBackgroundColor(0xD808101A); // lets the neon Poké Ball glow subtly behind the list!
-        drawer.setVisibility(View.INVISIBLE);
-        drawer.setAlpha(0f);
+        drawer.setBackgroundColor(0x4409121A); // soft twilight tint letting Route 1 forest shine cleanly!
         drawer.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
             public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
@@ -302,6 +310,8 @@ public class FireRedHomeActivity extends Activity {
                 return insets;
             }
         });
+        drawerFrame.addView(drawer, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         // Top Search & Close Header
         LinearLayout topBar = new LinearLayout(this);
@@ -311,12 +321,12 @@ public class FireRedHomeActivity extends Activity {
 
         searchBox = new EditText(this);
         searchBox.setHint("🔍  Search installed apps...");
-        searchBox.setHintTextColor(0xFF7B94AD);
+        searchBox.setHintTextColor(0xFFAABCCB);
         searchBox.setTextColor(0xFFFFFFFF);
         searchBox.setSingleLine(true);
         searchBox.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-        searchBox.setPadding(dp(14), dp(10), dp(14), dp(10));
-        searchBox.setBackground(new DexUiDrawable(DexUiDrawable.TYPE_SEARCH_BAR, d));
+        searchBox.setPadding(dp(16), dp(11), dp(16), dp(11));
+        searchBox.setBackground(new Route1CardDrawable(Route1CardDrawable.MODE_SEARCH, d, 1f, false));
         searchBox.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
@@ -347,16 +357,39 @@ public class FireRedHomeActivity extends Activity {
         LinearLayout splitBody = new LinearLayout(this);
         splitBody.setOrientation(LinearLayout.HORIZONTAL);
 
+        // Wrap ListView in a FrameLayout to overlay sleek top & bottom scroll fade-out vignettes!
+        FrameLayout listWrap = new FrameLayout(this);
+
         appListView = new ListView(this);
         appListView.setDivider(null);
         appListView.setDividerHeight(dp(6));
-        appListView.setPadding(dp(12), dp(4), dp(4), dp(18));
+        appListView.setPadding(dp(12), dp(14), dp(4), dp(24));
         appListView.setClipToPadding(false);
         appListView.setVerticalScrollBarEnabled(false);
+        appListView.setVerticalFadingEdgeEnabled(true);
+        appListView.setFadingEdgeLength(dp(62));
         appListView.setBackgroundColor(Color.TRANSPARENT);
 
         appAdapter = new AppListAdapter();
         appListView.setAdapter(appAdapter);
+
+        final android.os.Handler scrollFxHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+        final float[] centerRedStrength = { 0f }; // 0 = resting, 1 = glowing FireRed highlight on center app!
+        final Runnable fadeRedCenterRunnable = new Runnable() {
+            @Override
+            public void run() {
+                if (centerRedStrength[0] <= 0.01f) {
+                    centerRedStrength[0] = 0f;
+                    applyListScrollFx(0f);
+                    return;
+                }
+                centerRedStrength[0] = Math.max(0f, centerRedStrength[0] - 0.065f);
+                applyListScrollFx(centerRedStrength[0]);
+                if (centerRedStrength[0] > 0.01f) {
+                    scrollFxHandler.postDelayed(this, 16L);
+                }
+            }
+        };
 
         appListView.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             @Override
@@ -375,7 +408,16 @@ public class FireRedHomeActivity extends Activity {
 
         appListView.setOnScrollListener(new AbsListView.OnScrollListener() {
             @Override
-            public void onScrollStateChanged(AbsListView view, int scrollState) {}
+            public void onScrollStateChanged(AbsListView view, int scrollState) {
+                if (scrollState == SCROLL_STATE_TOUCH_SCROLL || scrollState == SCROLL_STATE_FLING) {
+                    scrollFxHandler.removeCallbacks(fadeRedCenterRunnable);
+                    centerRedStrength[0] = 1f;
+                    applyListScrollFx(1f);
+                } else {
+                    scrollFxHandler.removeCallbacks(fadeRedCenterRunnable);
+                    scrollFxHandler.postDelayed(fadeRedCenterRunnable, 140L);
+                }
+            }
 
             @Override
             public void onScroll(AbsListView view, int firstVisibleItem, int visibleItemCount, int totalItemCount) {
@@ -405,9 +447,35 @@ public class FireRedHomeActivity extends Activity {
                 String letter = (firstVisibleItem >= 0 && firstVisibleItem < filteredApps.size())
                     ? filteredApps.get(firstVisibleItem).firstLetter() : "A";
                 scrollWheel.onListScrolled(dy, frac, letter);
+
+                // Smooth live fading-end scale/alpha + glowing red center highlight!
+                if (Math.abs(dy) > 0.5f) {
+                    centerRedStrength[0] = Math.min(1f, centerRedStrength[0] + 0.35f);
+                }
+                applyListScrollFx(centerRedStrength[0]);
             }
         });
-        splitBody.addView(appListView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.64f));
+        listWrap.addView(appListView, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // Subtle Route 1 twilight edge fade masks top & bottom so scrolling ends dissolve seamlessly!
+        View topFade = new View(this);
+        topFade.setBackground(new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[] { 0xCC0D181E, 0x000D181E }
+        ));
+        listWrap.addView(topFade, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(26), Gravity.TOP));
+
+        View botFade = new View(this);
+        botFade.setBackground(new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+            new int[] { 0xCC0D181E, 0x000D181E }
+        ));
+        listWrap.addView(botFade, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(32), Gravity.BOTTOM));
+
+        splitBody.addView(listWrap, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.64f));
 
         // Right-side Spinning FireRed Poké Ball + Dynamic Evolution Runner
         scrollWheel = new PokeScrollWheelView(this);
@@ -426,8 +494,8 @@ public class FireRedHomeActivity extends Activity {
         drawer.addView(splitBody, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        drawerLayer = drawer;
-        root.addView(drawer, new FrameLayout.LayoutParams(
+        drawerLayer = drawerFrame;
+        root.addView(drawerFrame, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         setContentView(root);
@@ -551,6 +619,11 @@ public class FireRedHomeActivity extends Activity {
         if (isDrawerOpen && scrollWheel != null) {
             scrollWheel.startLoop();
         }
+        if (isDrawerOpen && appListView != null) {
+            appListView.post(new Runnable() {
+                @Override public void run() { applyListScrollFx(0f); }
+            });
+        }
     }
 
     private void updateClock() {
@@ -600,6 +673,52 @@ public class FireRedHomeActivity extends Activity {
             .show();
     }
 
+    /**
+     * Applies sleek Pokémon RPG scroll animations across all visible rows:
+     *   - Smooth edge fade-out (alpha & gentle scale shrink) at the top & bottom ends
+     *   - Glowing, fading FireRed crimson highlight + subtle scale pop on the CENTER row while scrolling!
+     */
+    private void applyListScrollFx(float redStrength) {
+        if (appListView == null) return;
+        int listH = appListView.getHeight();
+        if (listH <= 0) return;
+        float centerY = listH * 0.48f;
+        float fadeZone = Math.max(dp(80), listH * 0.22f);
+        float centerBand = Math.max(dp(48), listH * 0.14f);
+
+        int count = appListView.getChildCount();
+        for (int i = 0; i < count; i++) {
+            View child = appListView.getChildAt(i);
+            if (child == null) continue;
+            float cy = (child.getTop() + child.getBottom()) * 0.5f;
+
+            // 1. Edge fade-out at top & bottom ends of the scrollable viewport
+            float distTop = Math.max(0f, cy);
+            float distBot = Math.max(0f, listH - cy);
+            float edgeDist = Math.min(distTop, distBot);
+            float edgeT = Math.max(0f, Math.min(1f, edgeDist / fadeZone));
+            float smoothEdge = edgeT * edgeT * (3f - 2f * edgeT); // smoothstep
+
+            // 2. Center proximity for fading FireRed crimson highlight while scrolling
+            float distCenter = Math.abs(cy - centerY);
+            float centerProx = Math.max(0f, 1f - distCenter / centerBand);
+            float focus = centerProx * centerProx * redStrength;
+
+            float alpha = 0.26f + 0.74f * smoothEdge;
+            float scale = (0.91f + 0.09f * smoothEdge) + focus * 0.03f;
+            float shiftX = focus * dp(4);
+
+            child.setAlpha(alpha);
+            child.setScaleX(scale);
+            child.setScaleY(scale);
+            child.setTranslationX(shiftX);
+
+            if (child.getBackground() instanceof Route1CardDrawable) {
+                ((Route1CardDrawable) child.getBackground()).setRedFocus(focus);
+            }
+        }
+    }
+
     private final class AppListAdapter extends BaseAdapter {
         @Override public int getCount() { return filteredApps.size(); }
         @Override public Object getItem(int position) { return filteredApps.get(position); }
@@ -610,18 +729,22 @@ public class FireRedHomeActivity extends Activity {
             float d = getResources().getDisplayMetrics().density;
             AppCatalogRepository.AppEntry entry = filteredApps.get(position);
 
+            // Deterministic HP fill for nostalgic RPG look (100% emerald for FireRed-themed apps!)
+            float hp = entry.isCustomThemed
+                ? 0.96f
+                : 0.48f + (Math.abs((entry.packageName == null ? "" : entry.packageName).hashCode()) % 46) / 100f;
+
             LinearLayout row = new LinearLayout(FireRedHomeActivity.this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(10), dp(8), dp(10), dp(8));
-            row.setBackground(new DexUiDrawable(
-                entry.isCustomThemed ? DexUiDrawable.TYPE_HOLO_CARD : DexUiDrawable.TYPE_DEX_CARD, d));
+            row.setPadding(dp(10), dp(7), dp(12), dp(12)); // extra bottom room for HP bar & grass tufts!
+            row.setBackground(new Route1CardDrawable(Route1CardDrawable.MODE_CARD, d, hp, entry.isCustomThemed));
 
             ImageView iv = new ImageView(FireRedHomeActivity.this);
-            Bitmap bmp = AppCatalogRepository.loadAppIconBitmap(FireRedHomeActivity.this, entry, dp(42));
+            Bitmap bmp = AppCatalogRepository.loadAppIconBitmap(FireRedHomeActivity.this, entry, dp(40));
             if (bmp != null) iv.setImageBitmap(bmp);
             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams(dp(42), dp(42));
+            LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams(dp(40), dp(40));
             iLp.rightMargin = dp(10);
             row.addView(iv, iLp);
 
@@ -641,8 +764,8 @@ public class FireRedHomeActivity extends Activity {
                 TextView tag = new TextView(FireRedHomeActivity.this);
                 tag.setText("FIRERED ICON");
                 tag.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-                tag.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.2f);
-                tag.setTextColor(0xFFFFD036);
+                tag.setTextSize(TypedValue.COMPLEX_UNIT_SP, 7.6f);
+                tag.setTextColor(0xFFFFD873);
                 txtCol.addView(tag);
             }
 

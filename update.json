@@ -1,8 +1,8 @@
 {
-    "versionCode":  24,
-    "versionName":  "5.6-DexOS-Icons",
+    "versionCode":  25,
+    "versionName":  "5.7-DexOS-Route1",
     "apkUrl":  "https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest/download/Pokemon_FireRed_S24Ultra_AllInOne.apk",
-    "releaseNotes":  "- 6 NEW MODERN HD POKEMON CUSTOM APP ICONS (now 29+ total!): TikTok (Bulbasaur), Gmail (Squirtle), X (Greninja), Fili TV Mobile (Totodile), Airbnb (Pidgey), and Chrome (Poliwhirl)!\n- Wired into BOTH the Icon Pack (Samsung Good Lock Theme Park / Nova / Lawnchair / Niagara) AND FireRed Home Launcher with smart label matching for sideloaded Fili TV Mobile!\n- Includes everything from v5.5: Live incoming SMS sync at top of DEX INBOX, 8 seamless animated MP4 live wallpaper \u0026 luminous charging-aura loops, and 60-frame evolution wheel!\n- Verified live with zero crashes on Android 15 (API 35) emulator!",
+    "releaseNotes":  "- NEW ROUTE 1 RPG APP SCROLLING DESIGN: Dark moody top-down Pokemon FireRed forest backdrop with winding path, pond \u0026 drifting golden fireflies!\n- NOSTALGIC GRASSY APP CARDS \u0026 POKE BALL: Bronze-trimmed RPG cards with lush bottom grass tufts \u0026 HP bars, grassy mossy crown on the spinning Poke Ball, plus classic HP + live scrolling EXP bars!\n- SLEEK SCROLL ANIMATIONS: Fading FireRed crimson highlight glow + classic cursor arrow on the center app while scrolling, plus smooth alpha/scale fade-out dissolve at both top \u0026 bottom ends!\n- Includes all 29+ custom Pokemon icons, 8 seamless animated MP4 live wallpaper loops \u0026 live incoming SMS inbox sync! Verified zero crashes on Android 15!",
     "mandatory":  false,
-    "sha256":  "07932f2d8de403f8e41a0e887b573756e133e552590def21f76f54487f9f323c"
+    "sha256":  "35b671c754aa304796295826fe14dbf882ec9fe25b1440d86c137165dc6d8c51"
 }
