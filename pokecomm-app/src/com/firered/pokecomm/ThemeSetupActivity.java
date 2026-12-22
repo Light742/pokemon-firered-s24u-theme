@@ -134,7 +134,7 @@ public class ThemeSetupActivity extends Activity {
         hTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         hTitle.setTextColor(0xFFFFFFFF);
         TextView hSub = new TextView(this);
-        hSub.setText("ALL-IN-ONE THEME INSTALLER v5.7 • DEX-OS ROUTE 1");
+        hSub.setText("ALL-IN-ONE THEME INSTALLER v5.8 • ROUTE 1 QUICK PANEL");
         hSub.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         hSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
         hSub.setTextColor(0xFFFFD866);
@@ -210,6 +210,71 @@ public class ThemeSetupActivity extends Activity {
         allLp.topMargin = dp(12);
         heroCard.addView(btnAll, allLp);
         body.addView(heroCard);
+
+        // NEW: Full-Color Route 1 Quick Panel & Global Edge Pull Handle Card
+        LinearLayout qpCard = new LinearLayout(this);
+        qpCard.setOrientation(LinearLayout.VERTICAL);
+        qpCard.setPadding(dp(14), dp(14), dp(14), dp(14));
+        qpCard.setBackground(new Route1QuickPanelDrawable(Route1QuickPanelDrawable.TYPE_PANEL, d, true, Route1QuickPanelDrawable.RING_GREEN));
+        TextView qpTitle = new TextView(this);
+        qpTitle.setText("🌿 ROUTE 1 FULL-COLOR QUICK PANEL");
+        qpTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        qpTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        qpTitle.setTextColor(0xFF52E87A);
+        TextView qpDesc = new TextView(this);
+        boolean edgeOn = GbaPrefs.isQuickPanelHandleEnabled(this);
+        boolean svcOn = CharmanderStatusBarService.isServiceEnabled(this);
+        qpDesc.setText("100% FULL-COLOR Gen 1 Pokémon bubbles (Magnemite, Pikachu, Charmander, Pidgeot, Snorlax, Abra, Jigglypuff, Poliwhirl, Jolteon, Gengar, Magneton & Clefairy) + grassy Brightness & Volume sliders! Edge handle: "
+            + (edgeOn ? (svcOn ? "LIVE ON SCREEN" : "READY (enable Accessibility)") : "OFF") + " • Also swipe down on FireRed Home!");
+        qpDesc.setTypeface(Typeface.MONOSPACE);
+        qpDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.2f);
+        qpDesc.setTextColor(0xFFE6EEF4);
+        LinearLayout qpBtnRow = new LinearLayout(this);
+        qpBtnRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams qpBtnRowLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        qpBtnRowLp.topMargin = dp(10);
+
+        TextView btnOpenQp = makeButton("▶ OPEN QUICK PANEL", d);
+        btnOpenQp.setGravity(Gravity.CENTER);
+        btnOpenQp.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        btnOpenQp.setPadding(dp(10), dp(10), dp(10), dp(10));
+        btnOpenQp.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                GbaSoundEngine.playMenuSelect(ThemeSetupActivity.this);
+                startActivity(new Intent(ThemeSetupActivity.this, Route1QuickPanelActivity.class));
+            }
+        });
+        LinearLayout.LayoutParams qpB1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        qpB1.rightMargin = dp(6);
+        qpBtnRow.addView(btnOpenQp, qpB1);
+
+        final TextView btnToggleEdge = makeButton(edgeOn ? "HANDLE: ON" : "HANDLE: OFF", d);
+        btnToggleEdge.setGravity(Gravity.CENTER);
+        btnToggleEdge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        btnToggleEdge.setPadding(dp(10), dp(10), dp(10), dp(10));
+        btnToggleEdge.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                boolean now = !GbaPrefs.isQuickPanelHandleEnabled(ThemeSetupActivity.this);
+                GbaPrefs.setQuickPanelHandleEnabled(ThemeSetupActivity.this, now);
+                CharmanderStatusBarService.notifyTuningChanged(ThemeSetupActivity.this);
+                btnToggleEdge.setText(now ? "HANDLE: ON" : "HANDLE: OFF");
+                Toast.makeText(ThemeSetupActivity.this,
+                    now ? (CharmanderStatusBarService.isServiceEnabled(ThemeSetupActivity.this)
+                            ? "Global Edge Pull Handle ENABLED!"
+                            : "Enabled! Turn on Accessibility service to show edge tab globally.")
+                        : "Global Edge Pull Handle hidden",
+                    Toast.LENGTH_SHORT).show();
+            }
+        });
+        qpBtnRow.addView(btnToggleEdge, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        qpCard.addView(qpTitle);
+        qpCard.addView(qpDesc);
+        qpCard.addView(qpBtnRow, qpBtnRowLp);
+        LinearLayout.LayoutParams qpCardLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        qpCardLp.topMargin = dp(10);
+        body.addView(qpCard, qpCardLp);
 
         // NEW: Charmander Evolution Live Wallpaper & Charging Screensaver Card
         LinearLayout lwpCard = new LinearLayout(this);

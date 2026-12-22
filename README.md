@@ -2,9 +2,9 @@
 
 All-in-one Pokémon FireRed & Gen 1 Kanto customization suite built specifically for the **Samsung Galaxy S24 Ultra** (QHD+ `1440 × 3120`, One UI 6.1 / One UI 7, Android 15).
 
-## Download Latest All-in-One APK (`v5.7-DexOS-Route1` • Build #25)
+## Download Latest All-in-One APK (`v5.8-DexOS-QuickPanel` • Build #26)
 
-- **Latest Release Page:** [v5.7-DexOS-Route1 (Build #25)](https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest)
+- **Latest Release Page:** [v5.8-DexOS-QuickPanel (Build #26)](https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest)
 - **Direct Latest APK:** [Download `Pokemon_FireRed_S24Ultra_AllInOne.apk`](https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest/download/Pokemon_FireRed_S24Ultra_AllInOne.apk)
 - **Live OTA Update Feed:** [`update.json`](https://raw.githubusercontent.com/Light742/pokemon-firered-s24u-theme/main/update.json)
 
@@ -18,7 +18,10 @@ All-in-one Pokémon FireRed & Gen 1 Kanto customization suite built specifically
 2. **29+ Frameless Transparent HD Pokémon App Icons** *(auto-registered Android Icon Pack for Samsung Good Lock → Theme Park + FireRed Home Launcher)*:
    - Core Samsung/Android apps + custom logos for **Facebook (Squirtle)**, **YouTube (Charizard)**, **Messenger (Pikachu)**, **ChatGPT (Alakazam)**, **Gemini (Mew)**, **GCash (Meowth)**, **TikTok (Bulbasaur)**, **Gmail (Squirtle)**, **X (Greninja)**, **Fili TV Mobile (Totodile)**, **Airbnb (Pidgey)**, and **Chrome (Poliwhirl)**!
 3. **Cute Peeking Charmander Status Bar Battery Replacement:** Live horizontal battery overlay replacing Samsung's top-right status bar battery pill with real-time `X / Y / Size / Cover Mask / Bar Color` calibration controls.
-4. **8 Modern HD Gen 1 Pokémon Quick Panel Tiles:** Charmander (Flashlight), Magnemite (Wi-Fi), Pikachu (Bluetooth), Pidgeot (Flight Mode), Snorlax (Power Save), Abra (Location), Jigglypuff (Sound/Vibrate), and Poliwhirl (Auto-Rotate).
+4. **Interactive FULL-COLOR Route 1 Quick Panel + Global Edge Pull Handle (`v5.8-DexOS-QuickPanel`):**
+   - Custom translucent dark slate glass overlay matching the Route 1 mossy grassy ledge aesthetic with **neon-glowing circular glass bubbles**, golden clock, live carrier, and grassy green→gold Brightness & blue→cyan Media Volume sliders!
+   - **100% FULL-COLOR Gen 1 Pokémon artwork** on EVERY control (no black-and-white tiles!): **Magnemite** (Wi-Fi), **Pikachu** (Bluetooth), **Charmander** (Flashlight — direct torch toggle!), **Pidgeot** (Flight Mode), **Snorlax** (Power Save), **Jolteon** (Mobile Data), **Abra** (Location), **Poliwhirl** (Auto-Rotate — direct toggle!), **Jigglypuff** (Sound/Vibrate/Mute — direct cycle!), **Gengar** (DND — direct toggle!), **Magneton** (Hotspot), **Clefairy** (Night/Display Mode), plus 9 full-color Pokémon app shortcuts!
+   - **Global Edge Pull Handle (Enabled by Default):** Sleek glowing crimson-emerald-gold pull tab along the right (or left!) edge of *every* screen via Accessibility overlay — pull inward or tap to open instantly, swipe down on **FireRed Home**, or launch from **FireRed Theme Setup**! *(Plus 8 native Android Quick Settings tiles remain included for One UI 7.)*
 5. **Modern `DEX-OS v5.2 Pro` Pokédex Messenger & Pokédex Contacts (`v4.4`):**
    - **Real S24 Ultra Conversation Sync & Live Delivery Statuses:** Manifest-registered `SmsStatusReceiver` + durable sent-SMS store + `Telephony.Sms` `THREAD_ID` sync + live `ContentObserver` updates + automatic mark-as-read on open, with live bubble statuses (`⏳ SENDING...` → `✓ SENT` → `✓✓ DELIVERED` / `✕ FAILED • TAP TO RETRY`).
    - **Real Contact Photos First + Editable Real-Person Quick Contacts:** Displays each contact's real default phone photo (falling back to Pokémon Trainer portraits only when no photo exists), and auto-populates the top Quick Contacts bar strictly with real saved people (filtering out banks, digital banks, e-wallets, telecoms & shortcodes) with in-app **`✎ EDIT`** customization!

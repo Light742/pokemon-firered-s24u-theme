@@ -270,4 +270,38 @@ public final class GbaPrefs {
     public static void setLauncherRunnerMode(Context c, int mode) {
         sp(c).edit().putInt("launcher_runner_mode", mode).apply();
     }
+
+    // Route 1 Quick Panel Global Edge Pull Handle (enabled by default!)
+    public static boolean isQuickPanelHandleEnabled(Context c) {
+        return sp(c).getBoolean("qp_handle_enabled", true);
+    }
+
+    public static void setQuickPanelHandleEnabled(Context c, boolean enabled) {
+        sp(c).edit().putBoolean("qp_handle_enabled", enabled).apply();
+    }
+
+    public static float getQuickPanelHandleTopDp(Context c) {
+        return sp(c).getFloat("qp_handle_top_dp", 128f);
+    }
+
+    public static void setQuickPanelHandleTopDp(Context c, float dpVal) {
+        sp(c).edit().putFloat("qp_handle_top_dp", Math.max(48f, Math.min(480f, dpVal))).apply();
+    }
+
+    public static float getQuickPanelHandleHeightDp(Context c) {
+        return sp(c).getFloat("qp_handle_height_dp", 96f);
+    }
+
+    public static void setQuickPanelHandleHeightDp(Context c, float dpVal) {
+        sp(c).edit().putFloat("qp_handle_height_dp", Math.max(56f, Math.min(180f, dpVal))).apply();
+    }
+
+    // 0 = left edge, 1 = right edge (default)
+    public static int getQuickPanelHandleSide(Context c) {
+        return sp(c).getInt("qp_handle_side", 1);
+    }
+
+    public static void setQuickPanelHandleSide(Context c, int side) {
+        sp(c).edit().putInt("qp_handle_side", side == 0 ? 0 : 1).apply();
+    }
 }

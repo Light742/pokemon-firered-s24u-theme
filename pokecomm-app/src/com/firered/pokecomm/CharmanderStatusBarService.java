@@ -14,6 +14,7 @@ import android.os.Build;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
@@ -34,6 +35,9 @@ public class CharmanderStatusBarService extends AccessibilityService {
     private WindowManager wm;
     private ImageView overlayView;
     private WindowManager.LayoutParams lp;
+    private View handleView;
+    private Route1QuickPanelDrawable handleDrawable;
+    private WindowManager.LayoutParams handleLp;
     private boolean receiversRegistered = false;
 
     private int currentLevel = 100;
@@ -89,6 +93,7 @@ public class CharmanderStatusBarService extends AccessibilityService {
         currentCharging = CharmanderBatteryRenderer.isCharging(this);
 
         createOverlayWindow();
+        createQuickPanelEdgeHandle();
         registerReceivers();
     }
 
@@ -126,17 +131,122 @@ public class CharmanderStatusBarService extends AccessibilityService {
         }
     }
 
-    private void applyLayoutAndBitmap() {
-        if (wm == null || overlayView == null || lp == null) return;
-        float wDp = GbaPrefs.getOverlayWidthDp(this);
-        lp.width = dp(wDp);
-        lp.height = dp(wDp * (236f / 320f));
-        lp.x = dp(GbaPrefs.getOverlayRightDp(this));
-        lp.y = dp(GbaPrefs.getOverlayTopDp(this));
-        refreshOverlayBitmap();
+    private void createQuickPanelEdgeHandle() {
+        if (wm == null || handleView != null) return;
+
+        handleView = new View(this);
+        handleDrawable = new Route1QuickPanelDrawable(
+            Route1QuickPanelDrawable.TYPE_EDGE_HANDLE,
+            getResources().getDisplayMetrics().density,
+            true,
+            Route1QuickPanelDrawable.RING_GREEN
+        );
+        boolean isLeft = (GbaPrefs.getQuickPanelHandleSide(this) == 0);
+        handleDrawable.setLeftEdge(isLeft);
+        handleView.setBackground(handleDrawable);
+        handleView.setContentDescription("Open Route 1 Quick Panel");
+
+        int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
+
+        handleLp = new WindowManager.LayoutParams(
+            dp(16f),
+            dp(GbaPrefs.getQuickPanelHandleHeightDp(this)),
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            flags,
+            PixelFormat.TRANSLUCENT
+        );
+        handleLp.gravity = Gravity.TOP | (isLeft ? Gravity.START : Gravity.END);
+        handleLp.x = 0;
+        handleLp.y = dp(GbaPrefs.getQuickPanelHandleTopDp(this));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            handleLp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        }
+
+        handleView.setOnTouchListener(new View.OnTouchListener() {
+            private float startX, startY;
+            private boolean triggered;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent ev) {
+                int act = ev.getActionMasked();
+                if (act == MotionEvent.ACTION_DOWN) {
+                    startX = ev.getRawX();
+                    startY = ev.getRawY();
+                    triggered = false;
+                    v.setAlpha(1.0f);
+                    return true;
+                } else if (act == MotionEvent.ACTION_MOVE) {
+                    if (!triggered) {
+                        float dx = ev.getRawX() - startX;
+                        float dy = ev.getRawY() - startY;
+                        boolean leftEdge = (GbaPrefs.getQuickPanelHandleSide(CharmanderStatusBarService.this) == 0);
+                        boolean pulledInward = leftEdge ? (dx > dp(16)) : (dx < -dp(16));
+                        if (pulledInward || dy > dp(22)) {
+                            triggered = true;
+                            launchRoute1QuickPanel();
+                        }
+                    }
+                    return true;
+                } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
+                    v.setAlpha(0.88f);
+                    if (!triggered && act == MotionEvent.ACTION_UP) {
+                        float moveDist = Math.abs(ev.getRawX() - startX) + Math.abs(ev.getRawY() - startY);
+                        if (moveDist < dp(18)) {
+                            launchRoute1QuickPanel();
+                        }
+                    }
+                    return true;
+                }
+                return false;
+            }
+        });
+        handleView.setAlpha(0.88f);
+        updateOrientationVisibility(getResources().getConfiguration());
+
         try {
-            wm.updateViewLayout(overlayView, lp);
+            wm.addView(handleView, handleLp);
         } catch (Throwable ignored) {
+        }
+    }
+
+    private void launchRoute1QuickPanel() {
+        try {
+            GbaSoundEngine.playCursorMove(this);
+            Intent i = new Intent(this, Route1QuickPanelActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+            startActivity(i);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void applyLayoutAndBitmap() {
+        if (wm != null && overlayView != null && lp != null) {
+            float wDp = GbaPrefs.getOverlayWidthDp(this);
+            lp.width = dp(wDp);
+            lp.height = dp(wDp * (236f / 320f));
+            lp.x = dp(GbaPrefs.getOverlayRightDp(this));
+            lp.y = dp(GbaPrefs.getOverlayTopDp(this));
+            refreshOverlayBitmap();
+            try {
+                wm.updateViewLayout(overlayView, lp);
+            } catch (Throwable ignored) {
+            }
+        }
+        if (wm != null && handleView != null && handleLp != null) {
+            boolean isLeft = (GbaPrefs.getQuickPanelHandleSide(this) == 0);
+            handleLp.gravity = Gravity.TOP | (isLeft ? Gravity.START : Gravity.END);
+            handleLp.y = dp(GbaPrefs.getQuickPanelHandleTopDp(this));
+            handleLp.height = dp(GbaPrefs.getQuickPanelHandleHeightDp(this));
+            if (handleDrawable != null) {
+                handleDrawable.setLeftEdge(isLeft);
+                handleDrawable.invalidateSelf();
+            }
+            updateOrientationVisibility(getResources().getConfiguration());
+            try {
+                wm.updateViewLayout(handleView, handleLp);
+            } catch (Throwable ignored) {
+            }
         }
     }
 
@@ -151,9 +261,14 @@ public class CharmanderStatusBarService extends AccessibilityService {
     }
 
     private void updateOrientationVisibility(Configuration cfg) {
-        if (overlayView == null) return;
         boolean landscape = (cfg != null && cfg.orientation == Configuration.ORIENTATION_LANDSCAPE);
-        overlayView.setVisibility(landscape ? View.GONE : View.VISIBLE);
+        if (overlayView != null) {
+            overlayView.setVisibility(landscape ? View.GONE : View.VISIBLE);
+        }
+        if (handleView != null) {
+            boolean showHandle = !landscape && GbaPrefs.isQuickPanelHandleEnabled(this);
+            handleView.setVisibility(showHandle ? View.VISIBLE : View.GONE);
+        }
     }
 
     @Override
@@ -199,6 +314,10 @@ public class CharmanderStatusBarService extends AccessibilityService {
         if (wm != null && overlayView != null) {
             try { wm.removeView(overlayView); } catch (Throwable ignored) {}
             overlayView = null;
+        }
+        if (wm != null && handleView != null) {
+            try { wm.removeView(handleView); } catch (Throwable ignored) {}
+            handleView = null;
         }
     }
 

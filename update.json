@@ -1,8 +1,8 @@
 {
-    "versionCode":  25,
-    "versionName":  "5.7-DexOS-Route1",
+    "versionCode":  26,
+    "versionName":  "5.8-DexOS-QuickPanel",
     "apkUrl":  "https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest/download/Pokemon_FireRed_S24Ultra_AllInOne.apk",
-    "releaseNotes":  "- NEW ROUTE 1 RPG APP SCROLLING DESIGN: Dark moody top-down Pokemon FireRed forest backdrop with winding path, pond \u0026 drifting golden fireflies!\n- NOSTALGIC GRASSY APP CARDS \u0026 POKE BALL: Bronze-trimmed RPG cards with lush bottom grass tufts \u0026 HP bars, grassy mossy crown on the spinning Poke Ball, plus classic HP + live scrolling EXP bars!\n- SLEEK SCROLL ANIMATIONS: Fading FireRed crimson highlight glow + classic cursor arrow on the center app while scrolling, plus smooth alpha/scale fade-out dissolve at both top \u0026 bottom ends!\n- Includes all 29+ custom Pokemon icons, 8 seamless animated MP4 live wallpaper loops \u0026 live incoming SMS inbox sync! Verified zero crashes on Android 15!",
+    "releaseNotes":  "- NEW ROUTE 1 FULL-COLOR QUICK PANEL: Interactive translucent dark glass overlay matching the Route 1 grassy ledge aesthetic with glowing circular glass bubbles and dual grassy Brightness \u0026 Volume sliders!\n- 100% FULL-COLOR GEN 1 POKEMON ARTWORK: Every single bubble \u0026 pill now features vibrant full-color HD Pokemon sprites (Magnemite Wi-Fi, Pikachu Bluetooth, Charmander Torch, Pidgeot Flight, Snorlax Power Save, Jolteon Data, Abra Location, Poliwhirl Rotate, Jigglypuff Sound, Gengar DND, Magneton Hotspot, Clefairy Night Mode + 9 full-color app icons)!\n- GLOBAL EDGE PULL HANDLE + SWIPE-DOWN: Pull open the Route 1 Quick Panel from ANY screen using the sleek glowing edge tab (via Accessibility overlay) or swipe down directly on FireRed Home!\n- Direct hardware controls: Flashlight toggle, Auto-Rotate, DND, Ringer cycle (Sound/Vibrate/Silent), live Brightness \u0026 Media Volume sliders! Verified zero crashes on Android 15!",
     "mandatory":  false,
-    "sha256":  "35b671c754aa304796295826fe14dbf882ec9fe25b1440d86c137165dc6d8c51"
+    "sha256":  "702154583b6b7e50d9b2c1c7fe82953e7e701ed4abb99b7c543fff388437eab2"
 }

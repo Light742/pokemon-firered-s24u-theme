@@ -542,6 +542,17 @@ public class FireRedHomeActivity extends Activity {
                 if (!isDraggingSwipe && dy > touchSlop && dy > Math.abs(dx) * 1.1f) {
                     isDraggingSwipe = true;
                     if (snapAnim != null) snapAnim.cancel();
+                } else if (!isDraggingSwipe && (-dy) > touchSlop * 1.4f && (-dy) > Math.abs(dx) * 1.2f) {
+                    // Swipe DOWN on FireRed Home -> Open full-color Route 1 Quick Panel!
+                    isDraggingSwipe = false;
+                    downY = ev.getRawY();
+                    try {
+                        GbaSoundEngine.playCursorMove(this);
+                        Intent qp = new Intent(this, Route1QuickPanelActivity.class);
+                        qp.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+                        startActivity(qp);
+                    } catch (Throwable ignored) {}
+                    return true;
                 }
                 if (isDraggingSwipe) {
                     float dragRange = Math.max(dp(260), getResources().getDisplayMetrics().heightPixels * 0.42f);
