@@ -50,7 +50,7 @@ import java.util.Random;
 public final class CharmanderGLRenderer implements EglSurfaceController.Renderer {
 
     private static final float CROSSFADE_DURATION_SEC = 0.45f;
-    private static final float EVOLUTION_DURATION_SEC = 0.55f;
+    private static final float EVOLUTION_DURATION_SEC = 1.18f;
     private static final float OLED_DRIFT_INTERVAL_SEC = 120f;
 
     // ---- GLSL Shaders ----
@@ -75,6 +75,8 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
     private static final String DUAL_FRAG =
         "#extension GL_OES_EGL_image_external : require\n" +
         "precision mediump float;\n" +
+        "uniform highp vec4 uUvScaleBiasA;\n" +
+        "uniform highp vec4 uUvScaleBiasB;\n" +
         "uniform sampler2D uTex2DA;\n" +
         "uniform samplerExternalOES uTexOESA;\n" +
         "uniform float uIsOESA;\n" +
@@ -83,6 +85,8 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
         "uniform float uIsOESB;\n" +
         "uniform float uCrossfade;\n" +
         "uniform float uFlashAmount;\n" +
+        "uniform float uEvoProgress;\n" +
+        "uniform float uEvoActive;\n" +
         "uniform float uChargeGlow;\n" +
         "uniform float uTime;\n" +
         "uniform vec3 uAuraColor;\n" +
@@ -91,8 +95,18 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
         "varying vec2 vUvA;\n" +
         "varying vec2 vUvB;\n" +
         "void main() {\n" +
-        "  vec4 colA = (uIsOESA > 0.5) ? texture2D(uTexOESA, vUvA) : texture2D(uTex2DA, vUvA);\n" +
-        "  vec4 colB = (uIsOESB > 0.5) ? texture2D(uTexOESB, vUvB) : texture2D(uTex2DB, vUvB);\n" +
+        "  vec2 pUv = vUvRaw;\n" +
+        // Subtle zoom/pull into the Poké Ball laser origin during recall & pop out on reveal!
+        "  if (uEvoActive > 0.5) {\n" +
+        "    vec2 pivot = vec2(0.50, 0.56);\n" +
+        "    float pull = (uEvoProgress < 0.48) ? (uEvoProgress / 0.48) : (1.0 - (uEvoProgress - 0.48) / 0.52);\n" +
+        "    float sc = 1.0 + pull * pull * 0.14;\n" +
+        "    pUv = pivot + (vUvRaw - pivot) * sc;\n" +
+        "  }\n" +
+        "  vec2 uvA = pUv * uUvScaleBiasA.xy + uUvScaleBiasA.zw;\n" +
+        "  vec2 uvB = pUv * uUvScaleBiasB.xy + uUvScaleBiasB.zw;\n" +
+        "  vec4 colA = (uIsOESA > 0.5) ? texture2D(uTexOESA, uvA) : texture2D(uTex2DA, uvA);\n" +
+        "  vec4 colB = (uIsOESB > 0.5) ? texture2D(uTexOESB, uvB) : texture2D(uTex2DB, uvB);\n" +
         "  vec3 col = mix(colA.rgb, colB.rgb, clamp(uCrossfade, 0.0, 1.0));\n" +
         // Subtle live breathing aura around the tail flame & edges when charging!
         "  float pulse = 0.80 + 0.20 * sin(uTime * 3.4);\n" +
@@ -102,8 +116,63 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
         // Subtle ambient rim glow while charging
         "  float edge = smoothstep(0.32, 0.85, length(vUvRaw - vec2(0.5, 0.52)));\n" +
         "  col += uAuraColor * edge * uChargeGlow * 0.11 * pulse;\n" +
-        // Seamless white evolution flash bloom (0 -> 1 -> 0)
-        "  col = mix(col, vec3(1.0, 0.98, 0.94), clamp(uFlashAmount, 0.0, 1.0));\n" +
+        // ---- Nostalgic Poké Ball Red Laser Evolution Reveal! ----
+        "  if (uEvoActive > 0.5) {\n" +
+        "    float tp = clamp(uEvoProgress, 0.0, 1.0);\n" +
+        "    float beamEnv = sin(tp * 3.14159265);\n" +
+        "    float silEnv = (tp < 0.48) ? (tp / 0.48) : (tp < 0.62 ? 1.0 : max(0.0, 1.0 - (tp - 0.62) / 0.38));\n" +
+        // Luminance-aware crimson silhouette tint (turns bright Pokémon shape into glowing Poké Ball red!)
+        "    float lum = dot(col, vec3(0.299, 0.587, 0.114));\n" +
+        "    float subj = smoothstep(0.08, 0.42, lum);\n" +
+        "    vec3 redSil = mix(vec3(0.95, 0.06, 0.14), vec3(1.0, 0.82, 0.85), smoothstep(0.35, 0.85, lum));\n" +
+        "    col = mix(col, redSil, subj * silEnv * 0.90);\n" +
+        // Conical red laser beam shooting upward from the Poké Ball button!
+        "    vec2 ball = vec2(0.50, 0.88);\n" +
+        "    float up = ball.y - vUvRaw.y;\n" +
+        "    float above = smoothstep(-0.02, 0.03, up) * (1.0 - smoothstep(0.68, 0.86, up));\n" +
+        "    float halfW = (0.022 + max(0.0, up) * (0.46 + beamEnv * 0.22)) * (0.35 + 0.65 * beamEnv);\n" +
+        "    float dx = abs(vUvRaw.x - ball.x);\n" +
+        "    float cRatio = dx / max(0.012, halfW);\n" +
+        "    float cone = exp(-(cRatio * cRatio) * 1.15) * above;\n" +
+        "    float lRatio = dx / max(0.008, 0.016 + max(0.0, up) * 0.09);\n" +
+        "    float coreLaser = exp(-(lRatio * lRatio)) * above;\n" +
+        "    float scan = 0.84 + 0.16 * sin(vUvRaw.y * 190.0 - uTime * 36.0);\n" +
+        "    vec3 laserCol = vec3(1.0, 0.11, 0.19) * cone * scan * beamEnv * 1.15;\n" +
+        "    laserCol += vec3(1.0, 0.88, 0.90) * coreLaser * beamEnv * 1.05;\n" +
+        "    col += laserCol;\n" +
+        // Glowing expanding shockwave ring radiating from center (t = 0.30..0.78)
+        "    if (tp > 0.30 && tp < 0.78) {\n" +
+        "      float rp = (tp - 0.30) / 0.48;\n" +
+        "      float rAlpha = sin(rp * 3.14159265);\n" +
+        "      vec2 dv = (vUvRaw - vec2(0.50, 0.56)) * vec2(0.72, 1.0);\n" +
+        "      float dist = length(dv);\n" +
+        "      float ringR = 0.04 + rp * 0.58;\n" +
+        "      float rd = (dist - ringR) / 0.028;\n" +
+        "      float ring = exp(-(rd * rd)) * rAlpha;\n" +
+        "      col += mix(vec3(1.0, 0.12, 0.22), vec3(1.0, 0.92, 0.94), ring) * ring * 1.35;\n" +
+        "    }\n" +
+        // Stylized glowing Poké Ball orb at bottom-center laser origin!
+        "    vec2 bd = (vUvRaw - ball) * vec2(0.56, 1.0);\n" +
+        "    float br = length(bd);\n" +
+        "    float ballHalo = exp(-br * 12.0) * beamEnv;\n" +
+        "    col += vec3(1.0, 0.15, 0.22) * ballHalo * 1.4;\n" +
+        "    if (br < 0.046) {\n" +
+        "      float topHalf = step(vUvRaw.y, ball.y - 0.004);\n" +
+        "      float botHalf = step(ball.y + 0.004, vUvRaw.y);\n" +
+        "      vec3 bCol = vec3(0.08, 0.08, 0.10);\n" +
+        "      if (topHalf > 0.5) bCol = vec3(0.95, 0.14, 0.20);\n" +
+        "      if (botHalf > 0.5) bCol = vec3(0.95, 0.96, 0.98);\n" +
+        "      if (br < 0.017) bCol = mix(vec3(1.0, 0.25, 0.30), vec3(1.0, 0.96, 0.97), beamEnv);\n" +
+        "      col = mix(col, bCol, clamp(beamEnv * 1.35, 0.0, 1.0));\n" +
+        "    }\n" +
+        "    float orbCore = exp(-br * 28.0) * beamEnv;\n" +
+        "    col += vec3(1.0, 0.95, 0.95) * orbCore * 1.8;\n" +
+        // Peak crimson-white burst flash hiding the seamless swap
+        "    vec3 flashCol = mix(vec3(1.0, 0.26, 0.34), vec3(1.0, 0.96, 0.97), clamp(uFlashAmount, 0.0, 1.0));\n" +
+        "    col = mix(col, flashCol, clamp(uFlashAmount * 0.92, 0.0, 0.92));\n" +
+        "  } else {\n" +
+        "    col = mix(col, vec3(1.0, 0.98, 0.94), clamp(uFlashAmount, 0.0, 1.0));\n" +
+        "  }\n" +
         "  gl_FragColor = vec4(col, 1.0);\n" +
         "}\n";
 
@@ -456,7 +525,7 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
     private int qPosLoc, qTexLoc, qUvALoc, qUvBLoc, qOffLoc;
     private int qTex2DALoc, qTexOESALoc, qIsOESALoc;
     private int qTex2DBLoc, qTexOESBLoc, qIsOESBLoc;
-    private int qCrossLoc, qFlashLoc, qChargeLoc, qTimeLoc, qAuraLoc, qTailLoc;
+    private int qCrossLoc, qFlashLoc, qEvoProgLoc, qEvoActiveLoc, qChargeLoc, qTimeLoc, qAuraLoc, qTailLoc;
 
     private int partProg = 0;
     private int pPosLoc, pSizeLoc, pAlphaLoc, pColorLoc, pOffLoc;
@@ -498,9 +567,11 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
     private StageMediaSource.ResolvedMedia pendingCrossfadeMedia = null;
 
     private boolean evolving = false;
+    private volatile boolean forceEvoReveal = false;
     private float evoElapsed = 0f;
     private boolean evoSwappedAtPeak = false;
     private float flashAmount = 0f;
+    private float evoProgress = 0f;
 
     private float flameMultiplier = 0.75f;
     private float chargeGlow = 0f;
@@ -556,6 +627,10 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
         this.forceReloadMedia = true;
     }
 
+    public void triggerEvolutionRevealPreview() {
+        this.forceEvoReveal = true;
+    }
+
     public void setCalibrationMode(boolean enabled) {
         this.calibrationMode = enabled;
     }
@@ -582,9 +657,11 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
         qTex2DBLoc  = GLES20.glGetUniformLocation(quadProg, "uTex2DB");
         qTexOESBLoc = GLES20.glGetUniformLocation(quadProg, "uTexOESB");
         qIsOESBLoc  = GLES20.glGetUniformLocation(quadProg, "uIsOESB");
-        qCrossLoc   = GLES20.glGetUniformLocation(quadProg, "uCrossfade");
-        qFlashLoc   = GLES20.glGetUniformLocation(quadProg, "uFlashAmount");
-        qChargeLoc  = GLES20.glGetUniformLocation(quadProg, "uChargeGlow");
+        qCrossLoc     = GLES20.glGetUniformLocation(quadProg, "uCrossfade");
+        qFlashLoc     = GLES20.glGetUniformLocation(quadProg, "uFlashAmount");
+        qEvoProgLoc   = GLES20.glGetUniformLocation(quadProg, "uEvoProgress");
+        qEvoActiveLoc = GLES20.glGetUniformLocation(quadProg, "uEvoActive");
+        qChargeLoc    = GLES20.glGetUniformLocation(quadProg, "uChargeGlow");
         qTimeLoc    = GLES20.glGetUniformLocation(quadProg, "uTime");
         qAuraLoc    = GLES20.glGetUniformLocation(quadProg, "uAuraColor");
         qTailLoc    = GLES20.glGetUniformLocation(quadProg, "uTailPos");
@@ -678,10 +755,12 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
             hudDirty = true;
         }
 
-        // 2. Evolution Stage Transition (~550ms white-flash bloom; ALWAYS pre-load on inactive slot so SurfaceTexture never races!)
-        if (!evolving && targetStage != currentStage) {
+        // 2. Evolution Stage Transition (~1.18s nostalgic red Poké Ball laser reveal; pre-load on inactive slot!)
+        if (!evolving && (targetStage != currentStage || forceEvoReveal)) {
+            forceEvoReveal = false;
             evolving = true;
             evoElapsed = 0f;
+            evoProgress = 0f;
             evoSwappedAtPeak = false;
             crossfading = false;
             waitingIncomingFirstFrame = false;
@@ -699,13 +778,14 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
                 incomingEvo.updateFrame();
             }
             float t = Math.min(1f, evoElapsed / EVOLUTION_DURATION_SEC);
-            if (t < 0.5f) {
-                flashAmount = t / 0.5f;
-                flashAmount = flashAmount * flashAmount;
+            if (t < 0.48f) {
+                float p1 = t / 0.48f;
+                // Gentle build-up before the intense red-white flash peak at t = 0.48
+                flashAmount = p1 * p1 * p1 * 0.92f;
             } else {
-                // Hold white peak briefly if incoming MediaPlayer is still decoding frame 0 (max 0.8s extra)
+                // Hold peak crimson-white flash briefly if incoming MediaPlayer is still decoding frame 0
                 if (!evoSwappedAtPeak) {
-                    if (incomingEvo.videoFirstFrameRendered || evoElapsed >= 1.15f) {
+                    if (incomingEvo.videoFirstFrameRendered || evoElapsed >= 1.55f) {
                         evoSwappedAtPeak = true;
                         MediaSlot outgoing = slotAIsActive ? slotA : slotB;
                         slotAIsActive = !slotAIsActive;
@@ -713,22 +793,24 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
                         outgoing.stopVideoAndAnim();
                         outgoing.currentKey = null;
                         hudDirty = true;
-                        evoElapsed = EVOLUTION_DURATION_SEC * 0.5f;
-                        t = 0.5f;
+                        evoElapsed = EVOLUTION_DURATION_SEC * 0.48f;
+                        t = 0.48f;
                     } else {
-                        flashAmount = 1f;
-                        evoElapsed = Math.min(evoElapsed, 1.15f);
-                        t = 0.5f;
+                        flashAmount = 0.95f;
+                        evoElapsed = Math.min(evoElapsed, 1.55f);
+                        t = 0.48f;
                     }
                 }
                 if (evoSwappedAtPeak) {
-                    float r = (1f - t) / 0.5f;
-                    flashAmount = r * r;
+                    float r = Math.max(0f, 1f - (t - 0.48f) / 0.52f);
+                    flashAmount = r * r * 0.92f;
                 }
             }
+            evoProgress = t;
             if (evoSwappedAtPeak && t >= 1f) {
                 evolving = false;
                 flashAmount = 0f;
+                evoProgress = 0f;
             }
         }
 
@@ -843,6 +925,8 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
         GLES20.glUniform2f(qOffLoc, offNdcX, offNdcY);
         GLES20.glUniform1f(qCrossLoc, crossfading ? Math.min(1f, crossfade) : 0f);
         GLES20.glUniform1f(qFlashLoc, flashAmount);
+        GLES20.glUniform1f(qEvoProgLoc, evoProgress);
+        GLES20.glUniform1f(qEvoActiveLoc, evolving ? 1f : 0f);
         GLES20.glUniform1f(qChargeLoc, chargeGlow);
         GLES20.glUniform1f(qTimeLoc, elapsedSec);
         GLES20.glUniform3f(qAuraLoc, ar, ag, ab);
@@ -856,8 +940,8 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
         GLES20.glEnableVertexAttribArray(qTexLoc);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
 
-        // 7. Procedural 60fps Additive Flame Particles anchored at calibrated tail coordinates
-        if (StageMediaSource.isProceduralFlameEnabled(appContext, currentStage) || calibrationMode) {
+        // 7. Procedural 60fps Additive Flame Particles (and red Poké Ball laser sparks during evolution!)
+        if (evolving || StageMediaSource.isProceduralFlameEnabled(appContext, currentStage) || calibrationMode) {
             drawFlameParticles(dt, tailX, tailY, offNdcX, offNdcY);
         }
 
@@ -884,23 +968,40 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
             pLife[i] += dt;
             if (pLife[i] >= pMaxLife[i]) {
                 pLife[i] = 0f;
-                pMaxLife[i] = 0.35f + rng.nextFloat() * 0.48f;
-                pX[i] = originX + (rng.nextFloat() - 0.5f) * 0.048f * intensity;
-                pY[i] = originY + (rng.nextFloat() - 0.5f) * 0.025f * intensity;
-                pVx[i] = (rng.nextFloat() - 0.5f) * 0.08f * intensity;
-                pVy[i] = (0.14f + rng.nextFloat() * 0.22f) * intensity;
-                pSize[i] = (14f + rng.nextFloat() * 26f) * density * 0.55f * intensity;
+                if (evolving) {
+                    // Launch nostalgic crimson-white laser sparks upward from the Poké Ball emblem!
+                    pMaxLife[i] = 0.28f + rng.nextFloat() * 0.36f;
+                    pX[i] = (rng.nextFloat() - 0.5f) * 0.14f;
+                    pY[i] = -0.76f + (rng.nextFloat() - 0.5f) * 0.06f;
+                    pVx[i] = (rng.nextFloat() - 0.5f) * 0.85f;
+                    pVy[i] = 0.85f + rng.nextFloat() * 0.95f;
+                    pSize[i] = (12f + rng.nextFloat() * 24f) * density * 0.65f;
+                } else {
+                    pMaxLife[i] = 0.35f + rng.nextFloat() * 0.48f;
+                    pX[i] = originX + (rng.nextFloat() - 0.5f) * 0.048f * intensity;
+                    pY[i] = originY + (rng.nextFloat() - 0.5f) * 0.025f * intensity;
+                    pVx[i] = (rng.nextFloat() - 0.5f) * 0.08f * intensity;
+                    pVy[i] = (0.14f + rng.nextFloat() * 0.22f) * intensity;
+                    pSize[i] = (14f + rng.nextFloat() * 26f) * density * 0.55f * intensity;
+                }
             }
             float t = pLife[i] / pMaxLife[i];
             // Gentle wavy flicker sideways
             pX[i] += (pVx[i] + (float) Math.sin(elapsedSec * 9f + i) * 0.015f) * dt;
             pY[i] += pVy[i] * dt;
 
-            float alpha = (float) Math.sin(t * Math.PI) * (isCharging ? 0.85f : 0.60f) * dimEmber;
+            float alpha = evolving
+                ? (float) Math.sin(t * Math.PI) * (float) Math.sin(evoProgress * Math.PI) * 0.95f
+                : (float) Math.sin(t * Math.PI) * (isCharging ? 0.85f : 0.60f) * dimEmber;
             float sz = pSize[i] * (1.0f - t * 0.55f);
 
             float r, g, b;
-            if (isBlue) {
+            if (evolving) {
+                // Poké Ball red laser energy sparks: white-hot core -> vivid crimson -> warm magenta-red
+                if (t < 0.30f)      { r = 1.00f; g = 0.92f; b = 0.94f; }
+                else if (t < 0.70f) { r = 1.00f; g = 0.14f; b = 0.22f; }
+                else                { r = 0.90f; g = 0.04f; b = 0.18f; }
+            } else if (isBlue) {
                 // Mega Charizard X: white core -> electric cyan -> deep plasma blue
                 if (t < 0.28f)      { r = 0.90f; g = 0.99f; b = 1.00f; }
                 else if (t < 0.65f) { r = 0.12f; g = 0.80f; b = 1.00f; }
@@ -1073,6 +1174,11 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
         int s = GLES20.glCreateShader(type);
         GLES20.glShaderSource(s, src);
         GLES20.glCompileShader(s);
+        int[] ok = new int[1];
+        GLES20.glGetShaderiv(s, GLES20.GL_COMPILE_STATUS, ok, 0);
+        if (ok[0] == 0) {
+            android.util.Log.e("CharmanderGL", "Shader compile error: " + GLES20.glGetShaderInfoLog(s));
+        }
         return s;
     }
 
@@ -1083,6 +1189,11 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
         GLES20.glAttachShader(p, v);
         GLES20.glAttachShader(p, f);
         GLES20.glLinkProgram(p);
+        int[] ok = new int[1];
+        GLES20.glGetProgramiv(p, GLES20.GL_LINK_STATUS, ok, 0);
+        if (ok[0] == 0) {
+            android.util.Log.e("CharmanderGL", "Program link error: " + GLES20.glGetProgramInfoLog(p));
+        }
         GLES20.glDeleteShader(v);
         GLES20.glDeleteShader(f);
         return p;

@@ -1,8 +1,8 @@
 {
-    "versionCode":  26,
-    "versionName":  "5.8-DexOS-QuickPanel",
+    "versionCode":  27,
+    "versionName":  "5.9-DexOS-RedLaser",
     "apkUrl":  "https://github.com/Light742/pokemon-firered-s24u-theme/releases/latest/download/Pokemon_FireRed_S24Ultra_AllInOne.apk",
-    "releaseNotes":  "- NEW ROUTE 1 FULL-COLOR QUICK PANEL: Interactive translucent dark glass overlay matching the Route 1 grassy ledge aesthetic with glowing circular glass bubbles and dual grassy Brightness \u0026 Volume sliders!\n- 100% FULL-COLOR GEN 1 POKEMON ARTWORK: Every single bubble \u0026 pill now features vibrant full-color HD Pokemon sprites (Magnemite Wi-Fi, Pikachu Bluetooth, Charmander Torch, Pidgeot Flight, Snorlax Power Save, Jolteon Data, Abra Location, Poliwhirl Rotate, Jigglypuff Sound, Gengar DND, Magneton Hotspot, Clefairy Night Mode + 9 full-color app icons)!\n- GLOBAL EDGE PULL HANDLE + SWIPE-DOWN: Pull open the Route 1 Quick Panel from ANY screen using the sleek glowing edge tab (via Accessibility overlay) or swipe down directly on FireRed Home!\n- Direct hardware controls: Flashlight toggle, Auto-Rotate, DND, Ringer cycle (Sound/Vibrate/Silent), live Brightness \u0026 Media Volume sliders! Verified zero crashes on Android 15!",
+    "releaseNotes":  "- FIXED CHARMANDER RUN ANIMATION FREEZE: Eliminated the dead animation-loop bug and wired direct scroll-distance stride stepping + visibility recovery + hold momentum so Charmander, Charmeleon, Charizard \u0026 Mega Charizard X ALWAYS animate smoothly even on slow drags and rapid direction reversals!\n- NEW LOCK SCREEN RED POKE BALL LASER EVOLUTION REVEAL: Crossing any battery evolution threshold on the Lock Screen Live Wallpaper \u0026 Charging Screensaver now plays a nostalgic 1.18s GPU-accelerated Pokeball recall/release transformation with a glowing bottom Pokeball orb, conical red laser beam + scanlines, crimson silhouette tint, rising red-white sparks, expanding shockwave ring, and zero black frames!\n- Includes a new 1-tap Preview Poke Ball Laser Reveal button inside Live Wallpaper Studio! Verified zero crashes on Android 15!",
     "mandatory":  false,
-    "sha256":  "702154583b6b7e50d9b2c1c7fe82953e7e701ed4abb99b7c543fff388437eab2"
+    "sha256":  "26bacb283884204f45440f1b2558bf40a1c6c2b9be0aa0b4660d65639b76cc99"
 }

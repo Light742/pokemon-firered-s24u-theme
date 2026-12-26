@@ -255,6 +255,16 @@ public final class LiveWallSetupActivity extends Activity {
             }
         });
         simCard.addView(thresholdBtn, marginTop(8));
+
+        TextView testLaserBtn = makeOutlineBtn("🔴 PREVIEW POKé BALL LASER REVEAL");
+        testLaserBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                GbaSoundEngine.playMenuSelect(LiveWallSetupActivity.this);
+                renderer.triggerEvolutionRevealPreview();
+            }
+        });
+        simCard.addView(testLaserBtn, marginTop(8));
         body.addView(simCard, marginBottom(12));
 
         // 4. Tail Calibration & Overlay Settings Card

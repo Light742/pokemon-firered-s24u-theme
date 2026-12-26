@@ -88,6 +88,8 @@ public final class PokeScrollWheelView extends View {
     private float wheelAngleDeg = 0f;
     private float velocityPxPerSec = 0f;
     private float smoothSpeed = 0f;
+    private float scrollAnimHoldSec = 0f; // keeps run cycle alive smoothly through slow drags & direction flips
+    private boolean loopScheduled = false;
     private int facingDir = -1; // -1 = left (clockwise / scroll down), +1 = right (counterclockwise / scroll up)
     private float animPhase = 0f;
     private float idleBounce = 0f;
@@ -125,17 +127,19 @@ public final class PokeScrollWheelView extends View {
     private final Runnable tickRunnable = new Runnable() {
         @Override
         public void run() {
+            loopScheduled = false;
             if (released) return;
             long now = System.currentTimeMillis();
             float dt = lastTickMs == 0 ? 0.016f : Math.min(0.05f, (now - lastTickMs) / 1000f);
             lastTickMs = now;
 
-            // Smooth velocity decay
-            velocityPxPerSec *= (float) Math.pow(0.06, dt);
-            if (Math.abs(velocityPxPerSec) < 8f) velocityPxPerSec = 0f;
+            // Smooth velocity & hold decay so short drags and reversals NEVER freeze the runner!
+            velocityPxPerSec *= (float) Math.pow(0.08, dt);
+            if (Math.abs(velocityPxPerSec) < 6f) velocityPxPerSec = 0f;
+            if (scrollAnimHoldSec > 0f) scrollAnimHoldSec = Math.max(0f, scrollAnimHoldSec - dt);
 
             float absV = Math.abs(velocityPxPerSec);
-            smoothSpeed += (absV - smoothSpeed) * Math.min(1f, dt * 8f);
+            smoothSpeed += (absV - smoothSpeed) * Math.min(1f, dt * 10f);
             ambientTime += dt;
 
             // Check desired stage from user preference or equal 25% scroll bands
@@ -167,9 +171,11 @@ public final class PokeScrollWheelView extends View {
 
             // 15-frame fluid sprite animation playback
             int displayStage = transActive ? (transElapsed < TRANS_DURATION_SEC * 0.48f ? fromStage : toStage) : activeStage;
-            if (smoothSpeed > 12f) {
-                // Full energetic 15-frame cycle when scrolling (11 to 26 fps!)
-                float fps = 11f + Math.min(15f, smoothSpeed / 120f);
+            boolean isRunningNow = (smoothSpeed > 10f) || (scrollAnimHoldSec > 0f);
+            if (isRunningNow) {
+                // Full energetic 15-frame cycle when scrolling (12 to 26 fps!)
+                float effectiveSpeed = Math.max(smoothSpeed, scrollAnimHoldSec > 0f ? 260f : 0f);
+                float fps = 12f + Math.min(14f, effectiveSpeed / 130f);
                 animPhase = (animPhase + dt * fps) % FRAMES_PER_STAGE;
                 if (smoothSpeed > 220f && Math.random() < (smoothSpeed / 1800f)) {
                     sparkLife[nextSpark] = 1f;
@@ -179,12 +185,12 @@ public final class PokeScrollWheelView extends View {
                 }
             } else {
                 idleBounce += dt * 3.1f;
-                // Keep flying stages gracefully flapping even when idle; subtle slow pace for ground stages
+                // Keep flying stages gracefully flapping even when idle
                 float idleFps = (displayStage >= 2) ? 7.5f : 0f;
                 if (idleFps > 0f) {
                     animPhase = (animPhase + dt * idleFps) % FRAMES_PER_STAGE;
                 } else {
-                    // Gently ease back to resting frame 7/8 or 2/3 when stopped
+                    // Gently hold neutral stride instead of snapping abruptly to frame 0 mid-scroll
                     animPhase = 0f;
                 }
             }
@@ -198,8 +204,9 @@ public final class PokeScrollWheelView extends View {
             }
 
             invalidate();
-            boolean fast = transActive || smoothSpeed > 12f || anySparkAlive || displayStage >= 2;
-            if (isShown() || transActive || smoothSpeed > 12f || anySparkAlive) {
+            boolean fast = transActive || isRunningNow || anySparkAlive || displayStage >= 2;
+            if (isShown() || transActive || isRunningNow || anySparkAlive) {
+                loopScheduled = true;
                 postDelayed(this, fast ? 16L : 50L);
             }
         }
@@ -277,12 +284,26 @@ public final class PokeScrollWheelView extends View {
     }
 
     public void onListScrolled(float dyPx, float fraction01, String letter) {
-        if (Math.abs(dyPx) > 0.25f) {
+        if (Math.abs(dyPx) > 0.2f) {
             // Scroll down (dyPx > 0) => CLOCKWISE (+angle) & runner faces LEFT (-1)
             // Scroll up   (dyPx < 0) => COUNTERCLOCKWISE (-angle) & runner faces RIGHT (+1)
             wheelAngleDeg += dyPx * 0.24f;
-            facingDir = dyPx >= 0f ? -1 : 1;
-            velocityPxPerSec = Math.max(-3600f, Math.min(3600f, dyPx * 46f));
+            int newDir = dyPx >= 0f ? -1 : 1;
+            facingDir = newDir;
+
+            // Advance sprite run cycle directly from actual scroll distance so even slow drags animate smoothly!
+            animPhase = (animPhase + Math.abs(dyPx) / 26f) % FRAMES_PER_STAGE;
+
+            // Preserve peak momentum so a tiny trailing delta never kills the running cycle
+            float instV = Math.max(-3600f, Math.min(3600f, dyPx * 48f));
+            if (Math.signum(instV) != Math.signum(velocityPxPerSec) || Math.abs(instV) >= Math.abs(velocityPxPerSec) * 0.45f) {
+                velocityPxPerSec = instV;
+            }
+            if (Math.abs(velocityPxPerSec) < 260f) {
+                velocityPxPerSec = newDir * -260f;
+            }
+            smoothSpeed = Math.max(smoothSpeed, Math.abs(velocityPxPerSec) * 0.65f);
+            scrollAnimHoldSec = 0.28f;
         }
         scrollFraction = Math.max(0f, Math.min(1f, fraction01));
         if (letter != null && !letter.isEmpty()) {
@@ -299,7 +320,15 @@ public final class PokeScrollWheelView extends View {
             }
             activeStage = desired;
         }
+        ensureLoopRunning();
         invalidate();
+    }
+
+    private void ensureLoopRunning() {
+        if (released || loopScheduled) return;
+        loopScheduled = true;
+        lastTickMs = System.currentTimeMillis();
+        post(tickRunnable);
     }
 
     public void releaseBitmaps() {
@@ -316,11 +345,13 @@ public final class PokeScrollWheelView extends View {
 
     public void startLoop() {
         removeCallbacks(tickRunnable);
+        loopScheduled = true;
         lastTickMs = System.currentTimeMillis();
         post(tickRunnable);
     }
 
     public void stopLoop() {
+        loopScheduled = false;
         removeCallbacks(tickRunnable);
     }
 
@@ -328,6 +359,22 @@ public final class PokeScrollWheelView extends View {
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         startLoop();
+    }
+
+    @Override
+    protected void onVisibilityChanged(View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (visibility == View.VISIBLE && !released) {
+            ensureLoopRunning();
+        }
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (visibility == View.VISIBLE && !released) {
+            ensureLoopRunning();
+        }
     }
 
     @Override
@@ -350,6 +397,9 @@ public final class PokeScrollWheelView extends View {
             if (Math.abs(delta) > 0.002f) {
                 facingDir = delta > 0f ? -1 : 1;
                 velocityPxPerSec = delta > 0f ? 1500f : -1500f;
+                smoothSpeed = Math.max(smoothSpeed, 900f);
+                animPhase = (animPhase + Math.abs(delta) * 28f) % FRAMES_PER_STAGE;
+                scrollAnimHoldSec = 0.28f;
             }
             scrollFraction = frac;
             int desired = resolveDesiredStage();
@@ -362,6 +412,7 @@ public final class PokeScrollWheelView extends View {
                 activeStage = desired;
             }
             scrubListener.onScrubFraction(frac);
+            ensureLoopRunning();
             invalidate();
             return true;
         } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
