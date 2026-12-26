@@ -133,13 +133,13 @@ public final class PokeScrollWheelView extends View {
             float dt = lastTickMs == 0 ? 0.016f : Math.min(0.05f, (now - lastTickMs) / 1000f);
             lastTickMs = now;
 
-            // Smooth velocity & hold decay so short drags and reversals NEVER freeze the runner!
-            velocityPxPerSec *= (float) Math.pow(0.08, dt);
-            if (Math.abs(velocityPxPerSec) < 6f) velocityPxPerSec = 0f;
+            // Smooth velocity decay (exact classic v5.8 natural running feel!)
+            velocityPxPerSec *= (float) Math.pow(0.06, dt);
+            if (Math.abs(velocityPxPerSec) < 8f) velocityPxPerSec = 0f;
             if (scrollAnimHoldSec > 0f) scrollAnimHoldSec = Math.max(0f, scrollAnimHoldSec - dt);
 
             float absV = Math.abs(velocityPxPerSec);
-            smoothSpeed += (absV - smoothSpeed) * Math.min(1f, dt * 10f);
+            smoothSpeed += (absV - smoothSpeed) * Math.min(1f, dt * 8f);
             ambientTime += dt;
 
             // Check desired stage from user preference or equal 25% scroll bands
@@ -169,13 +169,11 @@ public final class PokeScrollWheelView extends View {
                 }
             }
 
-            // 15-frame fluid sprite animation playback
+            // 15-frame fluid sprite animation playback (restored exact v5.8 speed: 11 to 26 fps!)
             int displayStage = transActive ? (transElapsed < TRANS_DURATION_SEC * 0.48f ? fromStage : toStage) : activeStage;
-            boolean isRunningNow = (smoothSpeed > 10f) || (scrollAnimHoldSec > 0f);
+            boolean isRunningNow = (smoothSpeed > 12f) || (scrollAnimHoldSec > 0f);
             if (isRunningNow) {
-                // Full energetic 15-frame cycle when scrolling (12 to 26 fps!)
-                float effectiveSpeed = Math.max(smoothSpeed, scrollAnimHoldSec > 0f ? 260f : 0f);
-                float fps = 12f + Math.min(14f, effectiveSpeed / 130f);
+                float fps = 11f + Math.min(15f, smoothSpeed / 120f);
                 animPhase = (animPhase + dt * fps) % FRAMES_PER_STAGE;
                 if (smoothSpeed > 220f && Math.random() < (smoothSpeed / 1800f)) {
                     sparkLife[nextSpark] = 1f;
@@ -284,26 +282,18 @@ public final class PokeScrollWheelView extends View {
     }
 
     public void onListScrolled(float dyPx, float fraction01, String letter) {
-        if (Math.abs(dyPx) > 0.2f) {
+        if (Math.abs(dyPx) > 0.25f) {
             // Scroll down (dyPx > 0) => CLOCKWISE (+angle) & runner faces LEFT (-1)
             // Scroll up   (dyPx < 0) => COUNTERCLOCKWISE (-angle) & runner faces RIGHT (+1)
             wheelAngleDeg += dyPx * 0.24f;
-            int newDir = dyPx >= 0f ? -1 : 1;
-            facingDir = newDir;
-
-            // Advance sprite run cycle directly from actual scroll distance so even slow drags animate smoothly!
-            animPhase = (animPhase + Math.abs(dyPx) / 26f) % FRAMES_PER_STAGE;
-
-            // Preserve peak momentum so a tiny trailing delta never kills the running cycle
-            float instV = Math.max(-3600f, Math.min(3600f, dyPx * 48f));
-            if (Math.signum(instV) != Math.signum(velocityPxPerSec) || Math.abs(instV) >= Math.abs(velocityPxPerSec) * 0.45f) {
+            facingDir = dyPx >= 0f ? -1 : 1;
+            float instV = Math.max(-3600f, Math.min(3600f, dyPx * 46f));
+            // Do not let a single tiny sub-2px trailing event wipe out active fling velocity,
+            // and never double-advance animPhase here so speed matches the exact original pace!
+            if (Math.abs(dyPx) >= 1.5f || Math.abs(velocityPxPerSec) < 40f || Math.signum(instV) != Math.signum(velocityPxPerSec)) {
                 velocityPxPerSec = instV;
             }
-            if (Math.abs(velocityPxPerSec) < 260f) {
-                velocityPxPerSec = newDir * -260f;
-            }
-            smoothSpeed = Math.max(smoothSpeed, Math.abs(velocityPxPerSec) * 0.65f);
-            scrollAnimHoldSec = 0.28f;
+            scrollAnimHoldSec = 0.14f;
         }
         scrollFraction = Math.max(0f, Math.min(1f, fraction01));
         if (letter != null && !letter.isEmpty()) {
@@ -397,9 +387,7 @@ public final class PokeScrollWheelView extends View {
             if (Math.abs(delta) > 0.002f) {
                 facingDir = delta > 0f ? -1 : 1;
                 velocityPxPerSec = delta > 0f ? 1500f : -1500f;
-                smoothSpeed = Math.max(smoothSpeed, 900f);
-                animPhase = (animPhase + Math.abs(delta) * 28f) % FRAMES_PER_STAGE;
-                scrollAnimHoldSec = 0.28f;
+                scrollAnimHoldSec = 0.14f;
             }
             scrollFraction = frac;
             int desired = resolveDesiredStage();

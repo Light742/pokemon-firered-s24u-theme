@@ -50,7 +50,7 @@ import java.util.Random;
 public final class CharmanderGLRenderer implements EglSurfaceController.Renderer {
 
     private static final float CROSSFADE_DURATION_SEC = 0.45f;
-    private static final float EVOLUTION_DURATION_SEC = 1.18f;
+    private static final float EVOLUTION_DURATION_SEC = 2.35f;
     private static final float OLED_DRIFT_INTERVAL_SEC = 120f;
 
     // ---- GLSL Shaders ----
@@ -87,6 +87,7 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
         "uniform float uFlashAmount;\n" +
         "uniform float uEvoProgress;\n" +
         "uniform float uEvoActive;\n" +
+        "uniform float uViewAspect;\n" +
         "uniform float uChargeGlow;\n" +
         "uniform float uTime;\n" +
         "uniform vec3 uAuraColor;\n" +
@@ -94,86 +95,135 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
         "varying vec2 vUvRaw;\n" +
         "varying vec2 vUvA;\n" +
         "varying vec2 vUvB;\n" +
+        "\n" +
+        "// Isolates ONLY the Pokémon silhouette against the dark cave & gray rock ledge!\n" +
+        "float extractPokeSilhouette(vec3 rgb, vec2 uv) {\n" +
+        "  float mx = max(rgb.r, max(rgb.g, rgb.b));\n" +
+        "  float mn = min(rgb.r, min(rgb.g, rgb.b));\n" +
+        "  float chroma = mx - mn;\n" +
+        "  float lum = dot(rgb, vec3(0.299, 0.587, 0.114));\n" +
+        "  float wingBand = smoothstep(0.27, 0.32, uv.y) * (1.0 - smoothstep(0.54, 0.60, uv.y));\n" +
+        "  float leftEdge = 0.14 - 0.10 * wingBand;\n" +
+        "  float rightEdge = 0.86 + 0.10 * wingBand;\n" +
+        "  float winX = smoothstep(leftEdge, leftEdge + 0.04, uv.x) * (1.0 - smoothstep(rightEdge - 0.04, rightEdge, uv.x));\n" +
+        "  float leftTailRock = 1.0 - smoothstep(0.16, 0.38, uv.x);\n" +
+        "  float botCut = 0.705 - 0.065 * leftTailRock;\n" +
+        "  float winY = smoothstep(0.24, 0.30, uv.y) * (1.0 - smoothstep(botCut - 0.03, botCut + 0.02, uv.y));\n" +
+        "  float rockGuard = smoothstep(0.60 - 0.05 * leftTailRock, 0.69, uv.y);\n" +
+        "  float energy = lum * (1.0 - 0.50 * rockGuard) + chroma * 1.15;\n" +
+        "  return smoothstep(0.20 + 0.18 * rockGuard, 0.32 + 0.18 * rockGuard, energy) * winY * winX;\n" +
+        "}\n" +
+        "\n" +
         "void main() {\n" +
-        "  vec2 pUv = vUvRaw;\n" +
-        // Subtle zoom/pull into the Poké Ball laser origin during recall & pop out on reveal!
-        "  if (uEvoActive > 0.5) {\n" +
-        "    vec2 pivot = vec2(0.50, 0.56);\n" +
-        "    float pull = (uEvoProgress < 0.48) ? (uEvoProgress / 0.48) : (1.0 - (uEvoProgress - 0.48) / 0.52);\n" +
-        "    float sc = 1.0 + pull * pull * 0.14;\n" +
-        "    pUv = pivot + (vUvRaw - pivot) * sc;\n" +
+        "  vec2 uvA = vUvRaw * uUvScaleBiasA.xy + uUvScaleBiasA.zw;\n" +
+        "  vec2 uvB = vUvRaw * uUvScaleBiasB.xy + uUvScaleBiasB.zw;\n" +
+        "  if (uEvoActive < 0.5) {\n" +
+        "    vec4 colA = (uIsOESA > 0.5) ? texture2D(uTexOESA, uvA) : texture2D(uTex2DA, uvA);\n" +
+        "    vec4 colB = (uIsOESB > 0.5) ? texture2D(uTexOESB, uvB) : texture2D(uTex2DB, uvB);\n" +
+        "    vec3 col = mix(colA.rgb, colB.rgb, clamp(uCrossfade, 0.0, 1.0));\n" +
+        "    float pulse = 0.80 + 0.20 * sin(uTime * 3.4);\n" +
+        "    float dTail = length((vUvRaw - uTailPos) * vec2(0.75, 1.2));\n" +
+        "    float tailHalo = exp(-dTail * 5.2) * uChargeGlow * ((uIsOESA > 0.5 || uIsOESB > 0.5) ? 0.09 : 0.22) * pulse;\n" +
+        "    col += uAuraColor * tailHalo;\n" +
+        "    float edge = smoothstep(0.32, 0.85, length(vUvRaw - vec2(0.5, 0.52)));\n" +
+        "    col += uAuraColor * edge * uChargeGlow * 0.11 * pulse;\n" +
+        "    gl_FragColor = vec4(col, 1.0);\n" +
+        "    return;\n" +
         "  }\n" +
-        "  vec2 uvA = pUv * uUvScaleBiasA.xy + uUvScaleBiasA.zw;\n" +
-        "  vec2 uvB = pUv * uUvScaleBiasB.xy + uUvScaleBiasB.zw;\n" +
-        "  vec4 colA = (uIsOESA > 0.5) ? texture2D(uTexOESA, uvA) : texture2D(uTex2DA, uvA);\n" +
-        "  vec4 colB = (uIsOESB > 0.5) ? texture2D(uTexOESB, uvB) : texture2D(uTex2DB, uvB);\n" +
-        "  vec3 col = mix(colA.rgb, colB.rgb, clamp(uCrossfade, 0.0, 1.0));\n" +
-        // Subtle live breathing aura around the tail flame & edges when charging!
-        "  float pulse = 0.80 + 0.20 * sin(uTime * 3.4);\n" +
-        "  float dTail = length((vUvRaw - uTailPos) * vec2(0.75, 1.2));\n" +
-        "  float tailHalo = exp(-dTail * 5.2) * uChargeGlow * ((uIsOESA > 0.5 || uIsOESB > 0.5) ? 0.09 : 0.22) * pulse;\n" +
-        "  col += uAuraColor * tailHalo;\n" +
-        // Subtle ambient rim glow while charging
-        "  float edge = smoothstep(0.32, 0.85, length(vUvRaw - vec2(0.5, 0.52)));\n" +
-        "  col += uAuraColor * edge * uChargeGlow * 0.11 * pulse;\n" +
-        // ---- Nostalgic Poké Ball Red Laser Evolution Reveal! ----
-        "  if (uEvoActive > 0.5) {\n" +
-        "    float tp = clamp(uEvoProgress, 0.0, 1.0);\n" +
-        "    float beamEnv = sin(tp * 3.14159265);\n" +
-        "    float silEnv = (tp < 0.48) ? (tp / 0.48) : (tp < 0.62 ? 1.0 : max(0.0, 1.0 - (tp - 0.62) / 0.38));\n" +
-        // Luminance-aware crimson silhouette tint (turns bright Pokémon shape into glowing Poké Ball red!)
-        "    float lum = dot(col, vec3(0.299, 0.587, 0.114));\n" +
-        "    float subj = smoothstep(0.08, 0.42, lum);\n" +
-        "    vec3 redSil = mix(vec3(0.95, 0.06, 0.14), vec3(1.0, 0.82, 0.85), smoothstep(0.35, 0.85, lum));\n" +
-        "    col = mix(col, redSil, subj * silEnv * 0.90);\n" +
-        // Conical red laser beam shooting upward from the Poké Ball button!
-        "    vec2 ball = vec2(0.50, 0.88);\n" +
-        "    float up = ball.y - vUvRaw.y;\n" +
-        "    float above = smoothstep(-0.02, 0.03, up) * (1.0 - smoothstep(0.68, 0.86, up));\n" +
-        "    float halfW = (0.022 + max(0.0, up) * (0.46 + beamEnv * 0.22)) * (0.35 + 0.65 * beamEnv);\n" +
-        "    float dx = abs(vUvRaw.x - ball.x);\n" +
-        "    float cRatio = dx / max(0.012, halfW);\n" +
-        "    float cone = exp(-(cRatio * cRatio) * 1.15) * above;\n" +
-        "    float lRatio = dx / max(0.008, 0.016 + max(0.0, up) * 0.09);\n" +
-        "    float coreLaser = exp(-(lRatio * lRatio)) * above;\n" +
-        "    float scan = 0.84 + 0.16 * sin(vUvRaw.y * 190.0 - uTime * 36.0);\n" +
-        "    vec3 laserCol = vec3(1.0, 0.11, 0.19) * cone * scan * beamEnv * 1.15;\n" +
-        "    laserCol += vec3(1.0, 0.88, 0.90) * coreLaser * beamEnv * 1.05;\n" +
-        "    col += laserCol;\n" +
-        // Glowing expanding shockwave ring radiating from center (t = 0.30..0.78)
-        "    if (tp > 0.30 && tp < 0.78) {\n" +
-        "      float rp = (tp - 0.30) / 0.48;\n" +
-        "      float rAlpha = sin(rp * 3.14159265);\n" +
-        "      vec2 dv = (vUvRaw - vec2(0.50, 0.56)) * vec2(0.72, 1.0);\n" +
-        "      float dist = length(dv);\n" +
-        "      float ringR = 0.04 + rp * 0.58;\n" +
-        "      float rd = (dist - ringR) / 0.028;\n" +
-        "      float ring = exp(-(rd * rd)) * rAlpha;\n" +
-        "      col += mix(vec3(1.0, 0.12, 0.22), vec3(1.0, 0.92, 0.94), ring) * ring * 1.35;\n" +
-        "    }\n" +
-        // Stylized glowing Poké Ball orb at bottom-center laser origin!
-        "    vec2 bd = (vUvRaw - ball) * vec2(0.56, 1.0);\n" +
-        "    float br = length(bd);\n" +
-        "    float ballHalo = exp(-br * 12.0) * beamEnv;\n" +
-        "    col += vec3(1.0, 0.15, 0.22) * ballHalo * 1.4;\n" +
-        "    if (br < 0.046) {\n" +
-        "      float topHalf = step(vUvRaw.y, ball.y - 0.004);\n" +
-        "      float botHalf = step(ball.y + 0.004, vUvRaw.y);\n" +
-        "      vec3 bCol = vec3(0.08, 0.08, 0.10);\n" +
-        "      if (topHalf > 0.5) bCol = vec3(0.95, 0.14, 0.20);\n" +
-        "      if (botHalf > 0.5) bCol = vec3(0.95, 0.96, 0.98);\n" +
-        "      if (br < 0.017) bCol = mix(vec3(1.0, 0.25, 0.30), vec3(1.0, 0.96, 0.97), beamEnv);\n" +
-        "      col = mix(col, bCol, clamp(beamEnv * 1.35, 0.0, 1.0));\n" +
-        "    }\n" +
-        "    float orbCore = exp(-br * 28.0) * beamEnv;\n" +
-        "    col += vec3(1.0, 0.95, 0.95) * orbCore * 1.8;\n" +
-        // Peak crimson-white burst flash hiding the seamless swap
-        "    vec3 flashCol = mix(vec3(1.0, 0.26, 0.34), vec3(1.0, 0.96, 0.97), clamp(uFlashAmount, 0.0, 1.0));\n" +
-        "    col = mix(col, flashCol, clamp(uFlashAmount * 0.92, 0.0, 0.92));\n" +
+        "\n" +
+        "  // ---- Authentic Pokémon Evolution Sequence (FireRed & Anime Style!) ----\n" +
+        "  // Slot A = Outgoing form, Slot B = Incoming evolved form (both live on GPU!)\n" +
+        "  float tp = clamp(uEvoProgress, 0.0, 1.0);\n" +
+        "  // Map video-space torso pivot (0.48, 0.55) to screen UV so rays & scale center behind torso on ANY aspect ratio!\n" +
+        "  vec2 center = (vec2(0.48, 0.55) - uUvScaleBiasA.zw) / max(vec2(0.001, 0.001), uUvScaleBiasA.xy);\n" +
+        "\n" +
+        "  // Accelerating silhouette oscillation between Old Form (0) and Evolved Form (1)!\n" +
+        "  float morphT = clamp((tp - 0.16) / 0.64, 0.0, 1.0);\n" +
+        "  // Phase integral accelerates smoothly from ~2 cycles/s to ~14 cycles/s (~7 crisp swaps!)\n" +
+        "  float oscAngle = morphT * (10.0 + 34.0 * morphT * morphT);\n" +
+        "  float wave = 0.5 - 0.5 * cos(oscAngle);\n" +
+        "  // Sharpen into crisp anime/FireRed alternating form beats, biased toward new form near climax\n" +
+        "  float showNew = smoothstep(0.34 - 0.18 * morphT, 0.66 - 0.18 * morphT, wave);\n" +
+        "  if (tp < 0.16) showNew = 0.0;\n" +
+        "  if (tp >= 0.80) showNew = 1.0;\n" +
+        "\n" +
+        "  // Dynamic breathing scale pulse with every morph beat (old form stretches, new form compresses in!)\n" +
+        "  float beatPulse = sin(oscAngle) * sin(morphT * 3.14159265) * 0.07;\n" +
+        "  float scA = 1.0 - morphT * 0.08 + beatPulse;\n" +
+        "  float scB = 1.09 - morphT * 0.09 - beatPulse;\n" +
+        "  vec2 pUvA = center + (vUvRaw - center) * scA;\n" +
+        "  vec2 pUvB = center + (vUvRaw - center) * scB;\n" +
+        "  vec2 sUvA = pUvA * uUvScaleBiasA.xy + uUvScaleBiasA.zw;\n" +
+        "  vec2 sUvB = pUvB * uUvScaleBiasB.xy + uUvScaleBiasB.zw;\n" +
+        "\n" +
+        "  vec3 rawA = ((uIsOESA > 0.5) ? texture2D(uTexOESA, sUvA) : texture2D(uTex2DA, sUvA)).rgb;\n" +
+        "  vec3 rawB = ((uIsOESB > 0.5) ? texture2D(uTexOESB, sUvB) : texture2D(uTex2DB, sUvB)).rgb;\n" +
+        "  vec3 baseA = ((uIsOESA > 0.5) ? texture2D(uTexOESA, uvA) : texture2D(uTex2DA, uvA)).rgb;\n" +
+        "  vec3 baseB = ((uIsOESB > 0.5) ? texture2D(uTexOESB, uvB) : texture2D(uTex2DB, uvB)).rgb;\n" +
+        "\n" +
+        "  // Extract silhouettes in true 0..1 VIDEO UV space so full body + wings + claws match on any screen!\n" +
+        "  float maskA = extractPokeSilhouette(rawA, sUvA);\n" +
+        "  float maskB = extractPokeSilhouette(rawB, sUvB);\n" +
+        "  float activeMask = mix(maskA, maskB, showNew);\n" +
+        "\n" +
+        "  // Keep dark rocky cave background crisp & moody (erase static sprite cleanly during morph so it never ghosts!)\n" +
+        "  float dimEnv = smoothstep(0.0, 0.10, tp) * (1.0 - smoothstep(0.85, 0.98, tp));\n" +
+        "  vec3 baseNatural = (tp < 0.80) ? baseA : baseB;\n" +
+        "  float bgCleanMask = max(extractPokeSilhouette(baseA, uvA), extractPokeSilhouette(baseB, uvB));\n" +
+        "  vec3 darkCaveApprox = vec3(0.030, 0.042, 0.064);\n" +
+        "  vec3 cleanArena = mix(baseNatural, darkCaveApprox, clamp(bgCleanMask * 1.35, 0.0, 1.0) * dimEnv * 0.96);\n" +
+        "  vec3 col = cleanArena * (1.0 - 0.55 * dimEnv) + vec3(0.015, 0.045, 0.11) * dimEnv;\n" +
+        "\n" +
+        "  // Focused radial anime evolution rays & pulsing energy halo BEHIND the Pokémon (never washing out edges!)\n" +
+        "  vec2 dv = (vUvRaw - center) * vec2(max(0.35, uViewAspect), 1.0);\n" +
+        "  float r = length(dv);\n" +
+        "  float ang = (r > 0.001) ? atan(dv.y, dv.x) : 0.0;\n" +
+        "  float rays = 0.5 + 0.5 * sin(ang * 14.0 + uTime * 7.0);\n" +
+        "  float rays2 = 0.5 + 0.5 * sin(ang * 9.0 - uTime * 11.0);\n" +
+        "  float rr = rays * rays2;\n" +
+        "  float rayMask = rr * sqrt(max(0.0001, rr)) * exp(-r * 4.6) * dimEnv;\n" +
+        "  // Subtle crimson Poké-energy ignition (t=0..0.24) superheating into authentic Pokémon evolution cyan-white!\n" +
+        "  vec3 evoCrimson = vec3(1.00, 0.18, 0.28);\n" +
+        "  vec3 evoCyan = vec3(0.28, 0.82, 1.00);\n" +
+        "  vec3 evoAura = mix(evoCrimson, evoCyan, smoothstep(0.06, 0.26, tp));\n" +
+        "  vec3 evoWhite = vec3(0.98, 0.99, 1.00);\n" +
+        "  col += mix(evoAura, evoWhite, 0.45) * rayMask * (0.65 + 0.55 * morphT);\n" +
+        "\n" +
+        "  // Pulsing concentric energy rings radiating from the evolving silhouette\n" +
+        "  if (tp > 0.12 && tp < 0.84) {\n" +
+        "    float ringWave = fract(r * 3.8 - tp * 5.5);\n" +
+        "    float ringLine = exp(-((ringWave - 0.5) * (ringWave - 0.5)) * 90.0) * exp(-r * 3.8) * dimEnv;\n" +
+        "    col += evoAura * ringLine * 0.42;\n" +
+        "  }\n" +
+        "\n" +
+        "  // Radiant Glowing Pokémon Silhouette (100% SOLID blazing pure-white core + crimson->cyan anime rim!)\n" +
+        "  float silStrength = smoothstep(0.01, 0.10, tp) * (1.0 - smoothstep(0.84, 0.96, tp));\n" +
+        "  float solidSil = smoothstep(0.28, 0.58, activeMask);\n" +
+        "  float coreSil = smoothstep(0.45, 0.78, activeMask);\n" +
+        "  float rimSil = clamp(solidSil * 1.25 - coreSil * 0.75, 0.0, 1.0);\n" +
+        "  col += evoAura * rimSil * silStrength * 1.45;\n" +
+        "  vec3 glowingBody = mix(evoAura, evoWhite, 0.78 + 0.22 * coreSil);\n" +
+        "  if (tp < 0.84) {\n" +
+        "    col = mix(col, glowingBody, solidSil * silStrength);\n" +
         "  } else {\n" +
-        "    col = mix(col, vec3(1.0, 0.98, 0.94), clamp(uFlashAmount, 0.0, 1.0));\n" +
+        "    col = mix(baseB, glowingBody, solidSil * silStrength);\n" +
         "  }\n" +
-        "  gl_FragColor = vec4(col, 1.0);\n" +
+        "\n" +
+        "  // Climax Light Burst + Crisp Expanding Shockwave Ring at t = 0.76..0.92!\n" +
+        "  if (tp > 0.74 && tp < 0.95) {\n" +
+        "    float bp = (tp - 0.74) / 0.21;\n" +
+        "    float bEnv = sin(bp * 3.14159265);\n" +
+        "    float starBurst = exp(-r * (2.2 + bp * 1.5)) * bEnv;\n" +
+        "    col += mix(evoCyan, evoWhite, 0.75) * starBurst * 1.35;\n" +
+        "    float sRad = 0.03 + bp * 0.62;\n" +
+        "    float rd = (r - sRad) / 0.020;\n" +
+        "    float shock = exp(-(rd * rd)) * bEnv;\n" +
+        "    col += evoWhite * shock * 1.15;\n" +
+        "  }\n" +
+        "\n" +
+        "  // Focused peak flash right at climax (0.79..0.85)\n" +
+        "  col = mix(col, evoWhite, clamp(uFlashAmount * 0.85, 0.0, 0.85));\n" +
+        "  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);\n" +
         "}\n";
 
     private static final String PARTICLE_VERT =
@@ -525,7 +575,7 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
     private int qPosLoc, qTexLoc, qUvALoc, qUvBLoc, qOffLoc;
     private int qTex2DALoc, qTexOESALoc, qIsOESALoc;
     private int qTex2DBLoc, qTexOESBLoc, qIsOESBLoc;
-    private int qCrossLoc, qFlashLoc, qEvoProgLoc, qEvoActiveLoc, qChargeLoc, qTimeLoc, qAuraLoc, qTailLoc;
+    private int qCrossLoc, qFlashLoc, qEvoProgLoc, qEvoActiveLoc, qAspectLoc, qChargeLoc, qTimeLoc, qAuraLoc, qTailLoc;
 
     private int partProg = 0;
     private int pPosLoc, pSizeLoc, pAlphaLoc, pColorLoc, pOffLoc;
@@ -567,9 +617,10 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
     private StageMediaSource.ResolvedMedia pendingCrossfadeMedia = null;
 
     private boolean evolving = false;
+    private boolean waitingEvoReady = false;
+    private float waitingEvoSec = 0f;
     private volatile boolean forceEvoReveal = false;
     private float evoElapsed = 0f;
-    private boolean evoSwappedAtPeak = false;
     private float flashAmount = 0f;
     private float evoProgress = 0f;
 
@@ -661,6 +712,7 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
         qFlashLoc     = GLES20.glGetUniformLocation(quadProg, "uFlashAmount");
         qEvoProgLoc   = GLES20.glGetUniformLocation(quadProg, "uEvoProgress");
         qEvoActiveLoc = GLES20.glGetUniformLocation(quadProg, "uEvoActive");
+        qAspectLoc    = GLES20.glGetUniformLocation(quadProg, "uViewAspect");
         qChargeLoc    = GLES20.glGetUniformLocation(quadProg, "uChargeGlow");
         qTimeLoc    = GLES20.glGetUniformLocation(quadProg, "uTime");
         qAuraLoc    = GLES20.glGetUniformLocation(quadProg, "uAuraColor");
@@ -755,13 +807,11 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
             hudDirty = true;
         }
 
-        // 2. Evolution Stage Transition (~1.18s nostalgic red Poké Ball laser reveal; pre-load on inactive slot!)
-        if (!evolving && (targetStage != currentStage || forceEvoReveal)) {
+        // 2. Authentic Pokémon Evolution Sequence (~2.35s alternating glowing silhouette morph + light orbs + burst!)
+        // First pre-load the incoming evolved stage on the inactive slot and wait briefly (~120ms) for frame 0
+        // so BOTH outgoing (Slot A) and incoming evolved (Slot B) forms are live on the GPU simultaneously!
+        if (!evolving && !waitingEvoReady && (targetStage != currentStage || forceEvoReveal)) {
             forceEvoReveal = false;
-            evolving = true;
-            evoElapsed = 0f;
-            evoProgress = 0f;
-            evoSwappedAtPeak = false;
             crossfading = false;
             waitingIncomingFirstFrame = false;
             crossfade = 0f;
@@ -769,48 +819,47 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
             currentStage = targetStage;
             currentChargingMedia = isCharging;
             incoming.load(StageMediaSource.resolve(appContext, currentStage, currentChargingMedia));
-            hudDirty = true;
+            waitingEvoReady = true;
+            waitingEvoSec = 0f;
+        }
+        if (waitingEvoReady) {
+            waitingEvoSec += dt;
+            MediaSlot incomingEvo = slotAIsActive ? slotB : slotA;
+            incomingEvo.updateFrame();
+            if (incomingEvo.videoFirstFrameRendered || waitingEvoSec >= 2.50f) {
+                waitingEvoReady = false;
+                evolving = true;
+                evoElapsed = 0f;
+                evoProgress = 0f;
+                flashAmount = 0f;
+                android.util.Log.i("CharmanderGL", "evoStart! stage=" + currentStage + " ready=" + incomingEvo.videoFirstFrameRendered);
+            }
         }
         if (evolving) {
             evoElapsed += dt;
             MediaSlot incomingEvo = slotAIsActive ? slotB : slotA;
-            if (!evoSwappedAtPeak) {
-                incomingEvo.updateFrame();
-            }
+            incomingEvo.updateFrame();
             float t = Math.min(1f, evoElapsed / EVOLUTION_DURATION_SEC);
-            if (t < 0.48f) {
-                float p1 = t / 0.48f;
-                // Gentle build-up before the intense red-white flash peak at t = 0.48
-                flashAmount = p1 * p1 * p1 * 0.92f;
-            } else {
-                // Hold peak crimson-white flash briefly if incoming MediaPlayer is still decoding frame 0
-                if (!evoSwappedAtPeak) {
-                    if (incomingEvo.videoFirstFrameRendered || evoElapsed >= 1.55f) {
-                        evoSwappedAtPeak = true;
-                        MediaSlot outgoing = slotAIsActive ? slotA : slotB;
-                        slotAIsActive = !slotAIsActive;
-                        android.util.Log.i("CharmanderGL", "evoSwap! slotAIsActive=" + slotAIsActive + " stage=" + currentStage + " rendered=" + incomingEvo.videoFirstFrameRendered);
-                        outgoing.stopVideoAndAnim();
-                        outgoing.currentKey = null;
-                        hudDirty = true;
-                        evoElapsed = EVOLUTION_DURATION_SEC * 0.48f;
-                        t = 0.48f;
-                    } else {
-                        flashAmount = 0.95f;
-                        evoElapsed = Math.min(evoElapsed, 1.55f);
-                        t = 0.48f;
-                    }
-                }
-                if (evoSwappedAtPeak) {
-                    float r = Math.max(0f, 1f - (t - 0.48f) / 0.52f);
-                    flashAmount = r * r * 0.92f;
-                }
-            }
             evoProgress = t;
-            if (evoSwappedAtPeak && t >= 1f) {
+
+            // Focused climax flash right at t = 0.77..0.89 when alternating morph reaches max speed!
+            if (t > 0.77f && t < 0.89f) {
+                float fp = (t - 0.77f) / 0.12f;
+                flashAmount = (float) Math.sin(fp * Math.PI);
+            } else {
+                flashAmount = 0f;
+            }
+
+            if (t >= 1f) {
                 evolving = false;
                 flashAmount = 0f;
                 evoProgress = 0f;
+                MediaSlot outgoing = slotAIsActive ? slotA : slotB;
+                slotAIsActive = !slotAIsActive;
+                android.util.Log.i("CharmanderGL", "evoComplete! slotAIsActive=" + slotAIsActive + " stage=" + currentStage);
+                outgoing.stopVideoAndAnim();
+                outgoing.currentKey = null;
+                hudDirty = true;
             }
         }
 
@@ -927,6 +976,7 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
         GLES20.glUniform1f(qFlashLoc, flashAmount);
         GLES20.glUniform1f(qEvoProgLoc, evoProgress);
         GLES20.glUniform1f(qEvoActiveLoc, evolving ? 1f : 0f);
+        GLES20.glUniform1f(qAspectLoc, viewW / (float) Math.max(1, viewH));
         GLES20.glUniform1f(qChargeLoc, chargeGlow);
         GLES20.glUniform1f(qTimeLoc, elapsedSec);
         GLES20.glUniform3f(qAuraLoc, ar, ag, ab);
@@ -969,13 +1019,24 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
             if (pLife[i] >= pMaxLife[i]) {
                 pLife[i] = 0f;
                 if (evolving) {
-                    // Launch nostalgic crimson-white laser sparks upward from the Poké Ball emblem!
-                    pMaxLife[i] = 0.28f + rng.nextFloat() * 0.36f;
-                    pX[i] = (rng.nextFloat() - 0.5f) * 0.14f;
-                    pY[i] = -0.76f + (rng.nextFloat() - 0.5f) * 0.06f;
-                    pVx[i] = (rng.nextFloat() - 0.5f) * 0.85f;
-                    pVy[i] = 0.85f + rng.nextFloat() * 0.95f;
-                    pSize[i] = (12f + rng.nextFloat() * 24f) * density * 0.65f;
+                    // Authentic Pokémon evolution swirling light orbs & sparkling stardust around the morphing Pokémon!
+                    pMaxLife[i] = 0.42f + rng.nextFloat() * 0.50f;
+                    double ang = rng.nextDouble() * Math.PI * 2.0;
+                    float rad = (evoProgress < 0.76f)
+                        ? (0.38f + rng.nextFloat() * 0.34f) // spiral INWARD toward the evolving Pokémon!
+                        : (0.04f + rng.nextFloat() * 0.14f); // burst OUTWARD as sparkling stardust at climax!
+                    pX[i] = (float) Math.cos(ang) * rad;
+                    pY[i] = -0.08f + (float) Math.sin(ang) * rad * 0.65f;
+                    if (evoProgress < 0.76f) {
+                        // Orbit + converge inward
+                        pVx[i] = (float) (-pX[i] * 1.45 - Math.sin(ang) * 0.55);
+                        pVy[i] = (float) ((-0.08f - pY[i]) * 1.45 + Math.cos(ang) * 0.45 + 0.18);
+                    } else {
+                        // Climax radial stardust burst
+                        pVx[i] = (float) Math.cos(ang) * (0.65f + rng.nextFloat() * 0.85f);
+                        pVy[i] = (float) Math.sin(ang) * (0.45f + rng.nextFloat() * 0.75f) + 0.25f;
+                    }
+                    pSize[i] = (14f + rng.nextFloat() * 26f) * density * 0.62f;
                 } else {
                     pMaxLife[i] = 0.35f + rng.nextFloat() * 0.48f;
                     pX[i] = originX + (rng.nextFloat() - 0.5f) * 0.048f * intensity;
@@ -991,16 +1052,16 @@ public final class CharmanderGLRenderer implements EglSurfaceController.Renderer
             pY[i] += pVy[i] * dt;
 
             float alpha = evolving
-                ? (float) Math.sin(t * Math.PI) * (float) Math.sin(evoProgress * Math.PI) * 0.95f
+                ? (float) Math.sin(t * Math.PI) * (float) Math.sin(Math.min(1f, evoProgress * 1.05f) * Math.PI) * 0.92f
                 : (float) Math.sin(t * Math.PI) * (isCharging ? 0.85f : 0.60f) * dimEmber;
             float sz = pSize[i] * (1.0f - t * 0.55f);
 
             float r, g, b;
             if (evolving) {
-                // Poké Ball red laser energy sparks: white-hot core -> vivid crimson -> warm magenta-red
-                if (t < 0.30f)      { r = 1.00f; g = 0.92f; b = 0.94f; }
-                else if (t < 0.70f) { r = 1.00f; g = 0.14f; b = 0.22f; }
-                else                { r = 0.90f; g = 0.04f; b = 0.18f; }
+                // Evolution light orbs: brilliant white core -> electric cyan-blue -> warm golden stardust sparkles
+                if ((i % 4) == 0)   { r = 1.00f; g = 0.94f; b = 0.62f; }
+                else if (t < 0.35f) { r = 0.96f; g = 0.99f; b = 1.00f; }
+                else                { r = 0.28f; g = 0.84f; b = 1.00f; }
             } else if (isBlue) {
                 // Mega Charizard X: white core -> electric cyan -> deep plasma blue
                 if (t < 0.28f)      { r = 0.90f; g = 0.99f; b = 1.00f; }

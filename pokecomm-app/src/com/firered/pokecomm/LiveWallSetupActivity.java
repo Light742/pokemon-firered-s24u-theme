@@ -256,12 +256,17 @@ public final class LiveWallSetupActivity extends Activity {
         });
         simCard.addView(thresholdBtn, marginTop(8));
 
-        TextView testLaserBtn = makeOutlineBtn("🔴 PREVIEW POKé BALL LASER REVEAL");
+        TextView testLaserBtn = makeOutlineBtn("✨ PREVIEW EVOLUTION (MORPH TO NEXT STAGE)");
         testLaserBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 GbaSoundEngine.playMenuSelect(LiveWallSetupActivity.this);
-                renderer.triggerEvolutionRevealPreview();
+                int[] stageSampleLevels = { 18, 45, 74, 96 };
+                int nextStage = (renderer.getCurrentStage() + 1) % StageMediaSource.STAGE_COUNT;
+                simLevel = stageSampleLevels[nextStage];
+                if (batterySeek != null) batterySeek.setProgress(simLevel - 1);
+                renderer.setBatteryState(simLevel, simCharging);
+                updateStageReadout();
             }
         });
         simCard.addView(testLaserBtn, marginTop(8));
